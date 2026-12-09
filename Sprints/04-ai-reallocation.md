@@ -1,28 +1,61 @@
-# Sprint 4 — AI-assisted reallocation: scripted "Describe an issue"
+# Sprint 4 — AI-assisted reallocation: simulated "Ask AI" flow
 
 > **Process rule:** One sprint at a time. When this sprint is done, stop and report. Sprint 5 does not start until the user explicitly says to proceed.
 
+## Status
+
+Revised after the Sprint 3 review (brief v3). The original plan was "select a container, then describe an issue", answered by keyword matching. That was too many clicks, started from containers when people notice slots on the floor, and didn't look like AI. This version replaces it with a plan-level flow that visibly shows the AI doing something.
+
 ## Goal
 
-Add the third reviewer action. For a single container, the reviewer types an issue in free text and gets back an AI-style suggested reallocation. They can accept it, refine the request, or fall back to manual reassign.
+Show what AI-assisted reallocation would look like, without a live model. The reviewer types a problem in the words they'd use on the floor, from one box on the Plan view with nothing pre-selected. The AI shows **what it understood**, **what it checked** and **what it suggests**, drawn on the map. The reviewer accepts, refines or goes manual.
 
-The responses are scripted, not a live model call, so the demo is reliable and needs no API key. Every suggestion is still computed from the real engine and the current, user-corrected space.
+The message the demo must land: the AI interprets the human context, the rules engine decides what's legal, the human decides. Responses are scripted underneath, so they're reliable and need no API key.
 
 ## In scope
 
-### "Describe an issue" (per container only)
-- A new action in the Reviewer panel, alongside Approve and Manual reassign.
-- It opens a small conversation area scoped to the selected container: a free-text input plus the message history for this container.
-- **Intent matching (keyword-based, forgiving of wording):**
-  - "needs to be closer to the dock" (and variants) → suggests the **nearest free eligible slot to the dock on the north wall**, using the Sprint 2 `distanceToDock` and eligibility helpers. The suggested slot is highlighted on the floor-plan map, and the reply explains why, for example "CB2-01 is the closest eligible slot to the dock (≈ 18 m), with 22 / 25 CBM available."
-  - "this slot is actually occupied" (and variants) → records the current slot as occupied using the **same correction mechanism as step 2**, with the reason "Reported during review". The slot shows the user-corrected marker and appears in the corrections log. It then suggests the **next eligible slot in the same zone**. If the zone has none, it says so and offers the nearest eligible slot elsewhere or manual reassign.
-  - **Unrecognised phrase** → the generic fallback "I can suggest a nearby eligible slot — want me to?" with a Yes button. It never dead-ends.
-- **Response actions:**
-  - **Accept.** Applies the move through the same reducer action as manual reassign: status becomes `proposed`, with the reason "AI-suggested: <short reason>". Conflict rules still apply.
-  - **Refine.** The reviewer types another message, and the next suggestion excludes slots already suggested.
-  - **Manual.** Opens the Sprint 3 manual reassign picker for this container.
-- A short simulated "thinking" delay and an "AI suggestion" label, while the panel still reads "AI recommends, reviewer decides".
-- **Scope guard:** the input is visibly scoped ("Describe an issue with container X"). Whole-plan requests get a polite per-container-only reply.
+### Ask AI panel (Plan view)
+- One plan-level box with a text input and **clickable prompt chips** (the rehearsed phrases). Responses appear as cards in a conversation list.
+- A shortcut in the Reviewer panel, "Ask AI about this container", pre-fills the container.
+- Each response carries a small, quiet "Simulated AI response" note.
+- A short staged "thinking" sequence (understood → checking → suggestion) of about 1.5 s, so it reads as a process rather than an instant canned answer.
+
+### Understanding the message (`src/ai/`, a pure function, no React)
+- Extracts the **slot ids**, **container ids** (full id, or the last digits) and **area names** (such as 2TR3, CB2, LL) in the message, plus keyword intent:
+  - slot unavailable ("occupied", "full", "wet", "can't use", "blocked")
+  - area unavailable ("forklift is down at 2TR3")
+  - closer to the dock ("closer to the dock", "near the dock", "by the dock")
+  - whole-plan request ("move all …", "everything")
+  - unknown
+- Returns a structured result: intent, resolved slots / container / area, affected containers.
+
+### The three-part response card
+1. **What I understood:** the slot, container or area resolved, the constraint extracted, and which container(s) are affected.
+2. **What I checked:** the number of candidate slots considered, how many passed the zone, fit and import/export rules, and the ranking basis.
+3. **My suggestion:** the recommended slot with its reason (spare CBM, same zone, distance to the dock), up to **two alternatives**, and a statement that it passed the rules check.
+   - Actions: **Accept**, **Show alternatives**, **Refine**, **Do it manually**, **Dismiss**.
+
+### Rehearsed prompts and behaviour
+- **"2TR3-03 is actually occupied"** (slot): records the slot as occupied using the **step 2 correction mechanism and log** (reason "Reported during review"), finds the container in it, and suggests the next best eligible slot, preferring the same zone. The affected container shows "Slot reported unavailable" until it's moved.
+- **"DEMU1000053 needs to be closer to the dock"** (container): suggests the nearest free eligible slot to the north-wall dock, using `distanceToDock`.
+- **"Forklift is down at 2TR3, nothing can be racked there"** (area, several containers): marks that area's slots blocked (reason "Equipment") and gives **one card per affected container**. Suggestions are worked out in sequence, so two containers never get the same slot. Each card is accepted separately. Only containers in the named area move.
+- **"Move all oversized cargo to zone B"** (whole plan): politely declined as outside this flow.
+- **Anything else:** "I couldn't tell which slot or container you mean. Did you mean one of these?", with the prompt chips. It never dead-ends.
+
+### Rules the AI must obey
+- Suggestions come from the engine's `slotEligibility`, so they can never be the wrong zone, overfill a slot, use a blocked or occupied slot, mix import with export, or use STAGE, KIOSK, HRS or the office.
+- The AI **never displaces** another container: it only suggests free eligible slots. If none exist, it says so and offers manual reassign.
+
+### Map overlay
+- The suggested move is drawn as a **dashed arrow** from the container's current slot to the suggested slot. The suggested slot is highlighted, and the reported problem slot(s) are marked.
+
+### Accept / Refine / Manual
+- **Accept** applies the move through the existing `REASSIGN` action: status goes back to **proposed**, reason "AI-suggested: <short reason>". The reviewer still has to approve it.
+- **Refine:** the reviewer types another message, and slots already suggested are excluded from the next suggestion.
+- **Do it manually:** opens the Sprint 3 manual picker for that container.
+
+### Review-flow follow-up: Approve & next
+- A new **Approve & next** button in the Reviewer panel approves the container and selects the next one that needs review, so there's no re-selecting. Plain **Approve** stays. Approval remains individual (no "approve all").
 
 ## Deferred
 
@@ -32,15 +65,16 @@ The responses are scripted, not a live model call, so the demo is reliable and n
 | Rules view | 5 |
 | Final styling pass against the cFMS screenshots | 5 |
 
-Permanently out of scope (brief §6): whole-plan natural-language replanning and any live LLM/API call.
+Permanently out of scope (brief §6): whole-plan natural-language replanning, any live LLM/API call, and a bulk "approve all".
 
 ## Review criteria (what you'll check)
 
-1. "Describe an issue" appears in the Reviewer panel and is clearly tied to one container.
-2. "this container needs to be closer to the dock" suggests the nearest free eligible slot to the north-wall dock, highlighted on the map with a sensible explanation. Accepting moves the container and shows the AI-suggested reason.
-3. "this slot is actually occupied" records a correction (visible marker, log entry) and suggests another eligible slot in the same zone.
-4. A random phrase gives the generic fallback, and "Yes" produces a valid suggestion.
-5. Refine produces a different suggestion. Manual opens the manual picker.
-6. Suggestions never break the rules: no wrong zone, no overfill, no blocked slots, no import/export mixing, no STAGE/KIOSK/HRS.
-7. A whole-plan request is politely declined as out of scope.
-8. It works with no network connection or API key.
+1. There's one "Ask AI" box on the Plan view that needs no container selected. Prompt chips are visible, and typing also works.
+2. "2TR3-03 is actually occupied" produces a card with all three parts, an arrow on the map, and a recorded correction (marker plus log entry). Accepting moves the container and shows "AI-suggested" as the reason.
+3. "DEMU1000053 needs to be closer to the dock" suggests the nearest eligible free slot to the north-wall dock, with the distance in the reason.
+4. "Forklift is down at 2TR3…" produces **two** cards, with different suggested slots, each accepted separately. No other container moves.
+5. A whole-plan request is politely declined, and a random message gets the "did you mean" fallback with chips.
+6. Suggestions never break the rules (zone, fit, blocked, mixing, non-storage areas), and the AI never displaces another container.
+7. Refine gives a different suggestion, "Do it manually" opens the manual picker, and nothing is applied until Accept.
+8. Each card carries the "Simulated AI response" note. It works with no network connection or API key.
+9. "Approve & next" approves and moves to the next container needing review. Approval is still individual.

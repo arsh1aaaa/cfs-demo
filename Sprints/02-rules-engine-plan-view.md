@@ -44,7 +44,7 @@ Make step 3 (Generate allocation plan) run a real, ordered rules engine against 
 | Item | Sprint |
 |---|---|
 | Approve, manual reassign, eligibility picker, displacement conflict warning | 3 |
-| "Describe an issue" free-text AI suggestion | 4 |
+| Plan-level "Ask AI" suggestion flow | 4 |
 | Plan-level approved state, "recorded in cFMS" output, post-approval overwrite, Rules view, styling polish | 5 |
 
 ## Review criteria (what you'll check)

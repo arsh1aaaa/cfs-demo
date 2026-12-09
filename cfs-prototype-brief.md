@@ -10,6 +10,11 @@ Revision log
   - Available space is shown as a floor-plan map instead of zone cards (§3).
   - Verify-space gains a correction feedback loop (§2, §3).
   - The production front end is Oracle APEX, so the map must be buildable there (§10).
+- v3 (2026-12-09, after Sprint 3 review):
+  - The AI reallocation feedback starts from one plan-level "Ask AI" box, not from selecting a container first. The reviewer can name a slot, a container or an area (§2, §3, §5).
+  - One message may affect several containers, but only those in the slots or areas it names, and each suggested move is accepted separately. This is still not whole-plan replanning (§2, §5, §6).
+  - The AI flow is a visible, simulated demonstration: what the AI understood, what it checked, what it suggests, shown on the map. The rules engine validates every suggestion (§5).
+  - Approval stays individual, with an "Approve & next" step so the reviewer doesn't have to re-select each container (§2).
 
 1. Purpose
 
@@ -47,11 +52,11 @@ Review flow, opened from the generated plan:
 
 A Reviewer opens the location map showing the proposed plan. "Reviewer" is a generic label: who actually holds this role is still an open question with users, so don't let the demo pre-decide it.
 
-For any container, the reviewer can:
-- Approve it as-is.
-- Describe an issue in free text (e.g. "this container needs to be closer to the dock", "this slot is actually occupied") and get back an AI-suggested reallocation. They can accept it, refine the request, or fall back to manual.
-  - This is per-container only, not a whole-plan conversational replan ("move all oversized cargo to zone B"). Keep it scoped this way. Whole-plan replanning is a materially bigger feature that hasn't been designed or agreed, and drifting into it here would demo something that isn't actually the proposal.
-  - "This slot is actually occupied" covers problems discovered after the plan is generated. Problems known beforehand are caught in step 2.
+The reviewer can:
+- Approve a container as-is. Approval stays individual: the plan reaches "approved" only when every container has been approved one by one. To keep this quick, "Approve & next" approves and moves straight to the next container that needs review, with no re-selecting.
+- Ask AI about a problem, from one plan-level box that needs no pre-selection. The reviewer types, or picks a suggested prompt, in the words they would use on the floor: "2TR3-03 is actually occupied", "DEMU1000053 needs to be closer to the dock", "Forklift is down at 2TR3". They can name a slot, a container or an area. The AI works out which container(s) are affected and suggests a reallocation for each, showing what it understood, what it checked and what it suggests. For each suggestion the reviewer can accept it, refine the request, or fall back to manual. A shortcut inside a container's panel pre-fills that container.
+  - Scope: the AI only proposes moves for containers sitting in the slots or areas the reviewer names, or for the container the reviewer names. Each suggested move is accepted separately. The AI never re-optimises the rest of the plan, and it never displaces another container. Whole-plan conversational replanning ("move all oversized cargo to zone B") is a materially bigger feature that hasn't been designed or agreed, so the AI politely declines it.
+  - A problem reported this way ("this slot is actually occupied", "forklift is down at 2TR3") is also recorded as a slot correction, using the same mechanism and the same log as step 2, with the reason "Reported during review". Problems known beforehand are caught in step 2.
 - Manually reassign: pick the container, pick a different eligible slot, and get a conflict flag if the move would displace another container.
 
 Once every container is individually approved, the plan moves to an "approved" state. It is framed generically as "recorded in cFMS", not "written to the export load plan". Show a short explanatory note alongside it: for export cargo this surfaces on the export load plan; for import/unstuffing cargo it would surface on the corresponding receiving/unstuffing record.
@@ -71,16 +76,19 @@ Floor-plan map, one component used in both Verify Space (step 2) and the Plan vi
 - Allocatable zones are divided into slots. Non-storage areas are drawn for orientation but are never allocation targets: STAGE, KIOSK, the office, and HRS.
 - Each slot shows its id, status colour and capacity. In the Plan view it also shows the assigned container and the reason code.
 - A legend, plus the dock marker.
+- In the Plan view it can also draw an AI suggestion: a dashed arrow from a container's current slot to the suggested slot, with the problem slot(s) marked.
 - Built as plain SVG driven by a coordinates table (see §10).
 
 Slot correction panel (step 2). Opened by clicking a slot. It offers the four corrections from §2 with a required reason and an optional note. Corrected slots show a "user-corrected" marker and are listed in a small corrections log for the session.
 
 Plan / location map. The floor-plan map showing the proposed plan, with each slot's container, status (proposed / approved / free / occupied / blocked) and reason code, colour-coded by status.
 
-Reviewer action panel. Per-container actions:
-- Approve
-- Describe an issue (free text → scripted AI suggestion, see §5)
+Reviewer panel. Per-container actions:
+- Approve, and Approve & next
 - Manual reassign (with slot-eligibility checking and a displacement warning)
+- Ask AI about this container (shortcut into the plan-level AI flow)
+
+Ask AI panel (Plan view). One plan-level box, with suggested prompts as clickable chips, free-text input, and the conversation shown as cards (see §5).
 
 Rules view. A static read-only list:
 1. Zone eligibility — long-length cargo → Long Length Storage (LL); over-height / odd-size cargo → Odd Size (ODD); local import cargo → Local Cargo (LC); all other cargo → Cargo Bay (CB) or 2 Tier Rack (2TR).
@@ -116,23 +124,42 @@ Containers/bookings, covering every rule case:
 
 The current-state space data should include a few slots the system believes are free but that make sense to correct in step 2. This keeps the feedback loop demoable.
 
-5. "AI suggests reallocation" — scripted, not a live model call
+5. "AI suggests reallocation" — a simulated flow, not a live model call
 
-Use canned-but-realistic responses keyed off a small set of rehearsed input phrases, so the demo is reliable live and needs no API key:
-- "this container needs to be closer to the dock" → suggest the nearest free eligible slot to the dock (north wall).
-- "this slot is actually occupied" → record the slot as occupied (the same correction mechanism as step 2, with the reason "reported during review") and suggest the next eligible slot in the same zone.
-- An unrecognised phrase → a generic fallback ("I can suggest a nearby eligible slot — want me to?") rather than a dead end.
+What the AI is for. The rules engine knows zones, sizes and space. It does not know what is happening on the floor: a broken forklift, a wet bay, a customer collecting first thing tomorrow. The AI's role in this concept is to read the reviewer's free-text description, turn it into constraints, ask the rules engine for legal options, and propose one with reasons. The demo should make the division of labour visible: the AI interprets the human context, the rules engine decides what is legal, the human decides.
 
-Scope boundary: this is a per-container conversation, not a whole-plan one (see §2).
+Everything is scripted underneath, so the demo is reliable live and needs no API key. It must still look and behave like the real flow. Each response carries a small, quiet "Simulated AI response" note.
+
+Entry point. One plan-level "Ask AI" box on the Plan view, with no container pre-selected. Suggested prompts are shown as clickable chips (these are the rehearsed phrases), and free text is matched by keywords plus the slot ids, container ids and area names found in the message. A shortcut in a container's panel pre-fills that container.
+
+Each response is a card with three parts:
+1. What I understood — the slot, container or area resolved from the message, the constraint extracted (slot unavailable / area unavailable / closer to dock), and which container(s) are affected.
+2. What I checked — how many candidate slots were considered, how many passed the zone, fit and import/export rules, and what the ranking was based on.
+3. My suggestion — the recommended slot with the reason (spare CBM, same zone, distance to the dock), up to two alternatives, and the move drawn on the map as a dashed arrow. Actions: Accept, Show alternatives, Refine (type again; slots already suggested are excluded), Do it manually (opens the manual reassign picker), Dismiss.
+
+Rehearsed prompts and what they do:
+- "2TR3-03 is actually occupied" (a slot problem) → records the slot as occupied (same correction mechanism and log as step 2, reason "Reported during review"), finds the container in it, and suggests the next best eligible slot, preferring the same zone.
+- "DEMU1000053 needs to be closer to the dock" (a container) → suggests the nearest free eligible slot to the dock on the north wall.
+- "Forklift is down at 2TR3, nothing can be racked there" (an area problem, affecting several containers) → marks that area's slots blocked (reason "Equipment") and gives one card per affected container. Suggestions are worked out in sequence, so two containers never get the same slot. Each card is accepted separately. Only containers in the named area move.
+- "Move all oversized cargo to zone B" (whole plan) → politely declined: it needs a whole-plan replan, which is outside this flow.
+- An unrecognised message → "I couldn't tell which slot or container you mean. Did you mean one of these?" with the suggested prompts, not a dead end.
+
+Rules the AI must obey. Every suggestion comes from the same eligibility logic as the rules engine, so it can never be the wrong zone, overfill a slot, use a blocked or occupied slot, mix import with export, or use STAGE, KIOSK, HRS or the office. The AI never displaces another container: it only suggests free eligible slots. If none exist, it says so and offers manual reassign. The card states that the suggestion passed the rules check.
+
+Accepting a suggestion applies it through the same reassign action as manual reassign: status goes back to proposed, with the reason "AI-suggested: <short reason>". The reviewer still has to approve it.
+
+Scope boundary: moves are limited to the containers in the slots or areas the reviewer names, or the container they name (see §2). This is not a whole-plan conversation.
 
 The rules engine itself should be real, not cosmetic. Implement the actual ordered rules (zone eligibility → container fits slot → tie-breaker) against the dummy data and the user-corrected space. The map should be genuinely computed, so a reviewer poking at edge cases gets a real (if simple) result, not a static picture. The reason code shown per slot (§2) should come from this same logic, not be separately hard-coded.
 
 6. Explicitly out of scope for this prototype
 - No real cFMS integration, no login/auth, no backend/database.
+- No live model or API call. The AI flow is simulated (§5).
 - No scan-based confirmation, live space alerts, or self-service rule configuration (enhancement-roadmap items, not baseline). The step-2 slot correction is a manual, user-initiated check. It is not a live space alert.
 - No import allocation, transshipment planning, or multi-day optimisation. That is a larger, separately proposed concept, not this baseline; don't build toward it.
 - No dangerous-goods / high-risk allocation rule. HRS is drawn but not allocated.
-- No whole-plan natural-language replanning. Reallocation feedback is per-container only (§2, §5).
+- No whole-plan natural-language replanning. A message can only move containers in the slots or areas it names, or the container it names, each accepted separately (§2, §5).
+- No bulk "approve all": approval is individual.
 - No deployment. It runs locally only (npm run dev).
 
 7. Tech stack
@@ -155,7 +182,7 @@ Earlier notes, now secondary: light pastel rounded cards; an orange accent for t
 
 9. Status
 
-Sprint 1 was built and reviewed. This v2 brief records the review decisions, and Sprint 1 is being reworked against it. See the Sprints/ folder for the sprint-by-sprint plan.
+Sprints 1 to 3 are built and reviewed. This v3 brief records the Sprint 3 review decisions about the AI flow, which is the scope of Sprint 4. See the Sprints/ folder for the sprint-by-sprint plan.
 
 10. Production context — Oracle APEX
 

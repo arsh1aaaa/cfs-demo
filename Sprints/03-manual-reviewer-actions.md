@@ -28,7 +28,7 @@ Turn the read-only plan map into a working review surface. A **Reviewer** (gener
 
 | Item | Sprint |
 |---|---|
-| "Describe an issue" free text and AI-suggested reallocation. The action is **not shown** in the panel until then. | 4 |
+| Plan-level "Ask AI" flow and AI-suggested reallocation (no AI control is shown in the panel until then), plus an "Approve & next" button | 4 |
 | Plan-level "approved / recorded in cFMS" transition, output view, post-approval overwrite | 5 |
 | Rules view, final styling pass | 5 |
 
@@ -41,4 +41,4 @@ Turn the read-only plan map into a working review surface. A **Reviewer** (gener
 5. A displaced or unallocated container can be reassigned into a free eligible slot.
 6. Reassigning an approved container drops it back to proposed.
 7. Approving every container does **not** yet trigger the output state (that is Sprint 5). The counter simply reaches Y of Y.
-8. No "Describe an issue" control is present yet.
+8. No AI control ("Ask AI") is present yet.

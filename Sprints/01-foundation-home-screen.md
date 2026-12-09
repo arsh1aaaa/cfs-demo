@@ -80,7 +80,7 @@ Step 3 (Generate allocation plan) unlocks after step 2 is confirmed but has no b
 |---|---|
 | Rules engine, step 3 working, plan overlay on the map, reason codes | 2 |
 | Approve / manual reassign / conflict detection | 3 |
-| "Describe an issue" AI reallocation, including "this slot is actually occupied" after generation | 4 |
+| Plan-level "Ask AI" reallocation, including "this slot is actually occupied" after generation | 4 |
 | Approved/output view, Rules view, post-approval overwrite, final styling pass | 5 |
 
 ## Review criteria (what you'll check)

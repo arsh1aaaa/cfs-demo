@@ -57,7 +57,7 @@ Nothing. This closes the prototype. Everything else is out of scope per brief §
    1. Retrieve → Confirm data
    2. Verify space → correct a slot → Confirm space
    3. Generate
-   4. Review (approve / reassign / describe an issue)
+   4. Review (approve / reassign / ask AI)
    5. Approved output → overwrite
    6. Rules
 8. `npm run dev` instructions are in the handoff, and the app runs locally with no network dependency.
