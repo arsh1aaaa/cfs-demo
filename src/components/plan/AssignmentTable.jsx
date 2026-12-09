@@ -15,6 +15,7 @@ export default function AssignmentTable({ containers, plan, selectedId, onSelect
             <th>Container</th>
             <th>Direction</th>
             <th className="num">CBM</th>
+            <th>Status</th>
             <th>Slot</th>
             <th>Zone</th>
             <th>Decided by</th>
@@ -39,6 +40,9 @@ export default function AssignmentTable({ containers, plan, selectedId, onSelect
                 </td>
                 <td><span className={`dir dir-${c.direction}`}>{c.direction}</span></td>
                 <td className="num">{p.cbm.toFixed(1)}</td>
+                <td className="nowrap">
+                  {a ? (a.status === 'approved' ? <span className="status-pill done">Approved</span> : <span className="status-pill proposed">Proposed</span>) : <span className="status-pill pending">Not placed</span>}
+                </td>
                 {a ? (
                   <>
                     <td className="nowrap"><strong>{a.slotId}</strong></td>
@@ -48,7 +52,7 @@ export default function AssignmentTable({ containers, plan, selectedId, onSelect
                   </>
                 ) : (
                   <>
-                    <td className="nowrap"><span className="status-pill pending">Not placed</span></td>
+                    <td className="dim">–</td>
                     <td className="dim">–</td>
                     <td className="dim">–</td>
                     <td>{u.reason}</td>

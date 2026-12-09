@@ -137,7 +137,7 @@ export default function HomeScreen() {
                   <IconCheck size={13} /> Space confirmed
                   {correctionCount > 0 && ` with ${correctionCount} correction${correctionCount > 1 ? 's' : ''}`}
                 </span>
-                <span className="dim">{plan ? 'Editing space discards the generated plan.' : ''}</span>
+                <span className="dim">{plan ? 'Editing space discards the generated plan and any approvals.' : ''}</span>
                 <button className="btn" onClick={() => dispatch({ type: 'REOPEN_SPACE' })}>Edit space checks</button>
               </div>
             ) : null

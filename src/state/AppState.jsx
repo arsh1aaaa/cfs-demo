@@ -2,7 +2,7 @@ import React, { createContext, useContext, useReducer } from 'react';
 import { AREAS, SLOTS, DOCK, BUILDING } from '../data/layout.js';
 import { CONTAINERS } from '../data/shipments.js';
 import { effectiveSlots } from '../data/derive.js';
-import { generatePlan } from '../engine/rules.js';
+import { generatePlan, containerProfile, slotEligibility, chosenSlotReason } from '../engine/rules.js';
 
 // In-memory only: reloading the page resets the demo.
 //
@@ -81,6 +81,62 @@ function reducer(state, action) {
         plan: { ...result, slots, generatedAt: new Date().toISOString() },
         steps: { ...steps, generate: 'done' },
       };
+    }
+
+    // ---- Reviewer actions (Sprint 3) ----
+    case 'APPROVE':
+    case 'UNAPPROVE': {
+      if (!state.plan) return state;
+      const status = action.type === 'APPROVE' ? 'approved' : 'proposed';
+      return {
+        ...state,
+        plan: {
+          ...state.plan,
+          assignments: state.plan.assignments.map((a) =>
+            a.containerId === action.containerId ? { ...a, status } : a
+          ),
+        },
+      };
+    }
+
+    case 'REASSIGN': {
+      // Move a container (placed or not) to a slot of the reviewer's choice. `by` says who chose it
+      // (manual reviewer now; AI suggestion in Sprint 4). The move is re-validated here with the
+      // same engine check the picker uses, so state can never hold an illegal placement.
+      const { plan } = state;
+      if (!plan) return state;
+      const { containerId, slotId, by } = action;
+      const container = state.data.containers.find((c) => c.id === containerId);
+      const slot = plan.slots.find((s) => s.id === slotId);
+      if (!container || !slot) return state;
+      const profile = containerProfile(container);
+      if (!slotEligibility(profile, slot, undefined).ok) return state;
+
+      const previous = plan.assignments.find((a) => a.containerId === containerId);
+      if (previous && previous.slotId === slotId) return state;
+      const displaced = plan.assignments.find((a) => a.slotId === slotId && a.containerId !== containerId);
+
+      const assignments = plan.assignments
+        .filter((a) => a.containerId !== containerId && a !== displaced)
+        .concat({
+          containerId,
+          slotId,
+          zone: slot.zone,
+          cbm: profile.cbm,
+          availableCbm: slot.availableCbm,
+          status: 'proposed', // a new slot always needs (re-)approval
+          manual: true,
+          reason: chosenSlotReason(profile, slot, by, previous?.slotId),
+        });
+      let unallocated = plan.unallocated.filter((u) => u.containerId !== containerId);
+      if (displaced) {
+        unallocated = unallocated.concat({
+          containerId: displaced.containerId,
+          reason: `Displaced by manual reassignment: ${slotId} was given to ${containerId}.`,
+          displaced: true,
+        });
+      }
+      return { ...state, plan: { ...plan, assignments, unallocated } };
     }
 
     default:

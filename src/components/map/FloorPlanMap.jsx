@@ -78,7 +78,7 @@ function SlotLabel({ s, lines }) {
 
 export default function FloorPlanMap({
   building, areas, slots, dock, selectedId, onSlotClick, interactive = true,
-  planBySlot, renderSlotExtra,
+  planBySlot, renderSlotExtra, pick,
 }) {
   const vb = `${-PAD.left} ${-PAD.top} ${building.width + PAD.left + PAD.right} ${building.height + PAD.top + PAD.bottom}`;
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
@@ -146,11 +146,12 @@ export default function FloorPlanMap({
           const area = areaById[s.area];
           const selected = s.id === selectedId;
           const plan = planBySlot ? planBySlot[s.id] : undefined;
+          const pk = pick ? pick[s.id] : undefined; // reassign mode: { kind: 'ok' | 'no' | 'cur', why, conflict, target }
           const lines = plan
             ? [
                 { t: s.id, max: 1.1, bold: true },
                 { t: plan.containerId.replace(/^DEMU/, ''), max: 1.05, bold: true, cls: 'slot-cont' },
-                { t: plan.reason.short, max: 0.9, cls: 'slot-sub' },
+                { t: plan.status === 'approved' ? '✓ Approved' : plan.reason.short, max: 0.9, cls: 'slot-sub' },
               ]
             : [
                 { t: s.id, max: 1.15, bold: true },
@@ -159,12 +160,16 @@ export default function FloorPlanMap({
           return (
             <g
               key={s.id}
-              className={`slot st-${plan ? 'proposed' : s.status} ${selected ? 'selected' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
+              className={`slot st-${plan ? plan.status : s.status} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
               onClick={interactive && onSlotClick ? () => onSlotClick(s.id) : undefined}
             >
               <title>
                 {`${s.id} · ${ZONE_TYPES[s.zone].label}\n${statusLabel(s)}\nMax ${s.maxCbm} CBM · ≈ ${s.approxM2} m²`}
-                {plan ? `\nProposed: ${plan.containerId}\n${plan.reason.text}` : ''}
+                {plan ? `\n${plan.status === 'approved' ? 'Approved' : 'Proposed'}: ${plan.containerId}\n${plan.reason.text}` : ''}
+                {pk?.kind === 'no' ? `\nCannot move here: ${pk.why}` : ''}
+                {pk?.kind === 'cur' ? '\nCurrent slot' : ''}
+                {pk?.kind === 'ok' && pk.conflict ? `\nEligible, but would displace ${pk.conflict}` : ''}
+                {pk?.kind === 'ok' && !pk.conflict ? '\nEligible: click to move here' : ''}
                 {s.corrected ? `\nUser-corrected: ${s.correction.reason}` : ''}
                 {area.openQuestion ? '\nOpen question: LL in the truck-bay strip, to confirm with users' : ''}
               </title>
@@ -189,6 +194,7 @@ export default function FloorPlanMap({
 
       <div className="map-legend">
         {planMode && <span><i className="lg st-proposed" /> Proposed</span>}
+        {planMode && <span><i className="lg st-approved" /> Approved</span>}
         <span><i className="lg st-free" /> Free</span>
         <span><i className="lg st-partial" /> Partly available</span>
         <span><i className="lg st-occupied" /> Occupied</span>
