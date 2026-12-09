@@ -1,0 +1,166 @@
+CFS AI-Assisted Cargo Location Planning — Prototype Brief
+
+Use this as the opening prompt for a fresh Claude Code session (it starts with zero memory of the discussion that produced this brief, so it needs to be self-contained).
+
+Revision log
+- v1: original brief.
+- v2 (2026-12-09, after Sprint 1 review):
+  - The home-screen steps are explicit daily user checkpoints, not a demo device (§2).
+  - The warehouse model is rebuilt from the users' real layout plan, "CFS Layout plan (002).docx" (§3, §4).
+  - Available space is shown as a floor-plan map instead of zone cards (§3).
+  - Verify-space gains a correction feedback loop (§2, §3).
+  - The production front end is Oracle APEX, so the map must be buildable there (§10).
+
+1. Purpose
+
+Build a clickable, local-only prototype that demonstrates the baseline AI-assisted cargo location planning concept for CFS. It will be demoed live (screen-share or in person) to Wei Min (Head of IT) and to warehouse users for touch-and-feel feedback.
+
+This is not production software and will not integrate with real cFMS. Fidelity goal: it should feel real enough that a reviewer can genuinely interact with it and form an opinion, not just click through static screens.
+
+2. The narrative the demo must tell
+
+Home screen — three sequential steps the user explicitly works through every day. Each step is gated: the next unlocks only once the user has run the previous step and confirmed its result.
+
+This is the intended production workflow, not a demo-clarity device. Checking the shipment data and the available space before generating means plan generation, the expensive step, only runs on inputs a person has verified. That avoids wasted generation runs on bad data. That cost argument belongs in the pitch talk track, not on screen. The on-screen framing is data quality, for example: "Check the data and the space before generating — the plan is only as good as its inputs."
+
+Step 1 — Retrieve next day's shipment data. This pulls the fixed dummy booking data and shows a concrete summary, not just a loading spinner. For example: "18 bookings across 6 containers — 2 flagged LCL, 1 long-length, 1 odd-size, 1 with an unconfirmed outgoing-container mapping."
+
+That last flag matters. It's the data-quality check a competing concept proposal called out explicitly, and surfacing it here, before generation, is better than surprising the reviewer later.
+
+The user then clicks "Confirm data". Any flags are listed for acknowledgement. Acknowledging is enough; the user does not resolve or edit booking data in the prototype. Confirming unlocks step 2.
+
+Step 2 — Verify available space. This shows the warehouse as a floor-plan map built from the users' layout plan. Every slot is colour-coded by status (free / partly available / occupied / blocked), and occupied vs. available CBM is summarised per zone type. This happens before any plan is generated, proving the system is reading real capacity, not guessing.
+
+This step has a feedback loop, which is its whole purpose. The user can click any slot and correct what the system believes. The corrections are:
+- Actually occupied
+- Partly available (enter the free CBM)
+- Blocked (reason: uncleared cargo / equipment / damage / reserved)
+- Actually free (when the system shows occupied)
+
+A reason is required and a note is optional. The map and the totals recompute immediately, and corrected slots are visibly marked as user-corrected. The user then clicks "Confirm space is correct", which unlocks step 3. Plan generation uses the corrected space, not the original reading.
+
+Step 3 — Generate allocation plan. This runs the real rules engine (see §5) against the confirmed data and the corrected space. It produces the proposed location map, on the same floor-plan map, with a one-line reason next to each slot. The reason names the rule that placed the container there: zone eligibility, fits slot, or tie-breaker.
+
+The reason code is a deliberate addition. It's the single best idea worth borrowing from the competing concept, and it directly reinforces the "AI recommends, human verifies" trust story.
+
+Review flow, opened from the generated plan:
+
+A Reviewer opens the location map showing the proposed plan. "Reviewer" is a generic label: who actually holds this role is still an open question with users, so don't let the demo pre-decide it.
+
+For any container, the reviewer can:
+- Approve it as-is.
+- Describe an issue in free text (e.g. "this container needs to be closer to the dock", "this slot is actually occupied") and get back an AI-suggested reallocation. They can accept it, refine the request, or fall back to manual.
+  - This is per-container only, not a whole-plan conversational replan ("move all oversized cargo to zone B"). Keep it scoped this way. Whole-plan replanning is a materially bigger feature that hasn't been designed or agreed, and drifting into it here would demo something that isn't actually the proposal.
+  - "This slot is actually occupied" covers problems discovered after the plan is generated. Problems known beforehand are caught in step 2.
+- Manually reassign: pick the container, pick a different eligible slot, and get a conflict flag if the move would displace another container.
+
+Once every container is individually approved, the plan moves to an "approved" state. It is framed generically as "recorded in cFMS", not "written to the export load plan". Show a short explanatory note alongside it: for export cargo this surfaces on the export load plan; for import/unstuffing cargo it would surface on the corresponding receiving/unstuffing record.
+
+This nuance came out of evaluating a competing proposal. Export load plans only exist for outbound shipments, so "export load plan" can't be the universal end-state once import cargo is anywhere in the picture, even conceptually.
+
+The reviewer can still manually overwrite a location after approval. This mirrors how staff today handwrite over a printed plan.
+
+A separate Rules view (read-only) lists the active allocation rules, in order, in plain language.
+
+3. Screens to build
+
+Home / sequenced steps. Three explicit steps as in §2. Each step shows its result inline and has an explicit confirm action. Each step is disabled until its predecessor is confirmed. Step 2 embeds the floor-plan map and the slot-correction flow.
+
+Floor-plan map, one component used in both Verify Space (step 2) and the Plan view:
+- Drawn from the users' layout plan ("CFS Layout plan (002).docx"): the building outline on its 12 m column grid, the dock along the north wall (truck bays), and each zone drawn in its real position.
+- Allocatable zones are divided into slots. Non-storage areas are drawn for orientation but are never allocation targets: STAGE, KIOSK, the office, and HRS.
+- Each slot shows its id, status colour and capacity. In the Plan view it also shows the assigned container and the reason code.
+- A legend, plus the dock marker.
+- Built as plain SVG driven by a coordinates table (see §10).
+
+Slot correction panel (step 2). Opened by clicking a slot. It offers the four corrections from §2 with a required reason and an optional note. Corrected slots show a "user-corrected" marker and are listed in a small corrections log for the session.
+
+Plan / location map. The floor-plan map showing the proposed plan, with each slot's container, status (proposed / approved / free / occupied / blocked) and reason code, colour-coded by status.
+
+Reviewer action panel. Per-container actions:
+- Approve
+- Describe an issue (free text → scripted AI suggestion, see §5)
+- Manual reassign (with slot-eligibility checking and a displacement warning)
+
+Rules view. A static read-only list:
+1. Zone eligibility — long-length cargo → Long Length Storage (LL); over-height / odd-size cargo → Odd Size (ODD); local import cargo → Local Cargo (LC); all other cargo → Cargo Bay (CB) or 2 Tier Rack (2TR).
+2. Container fits slot — each container takes one slot that can hold its cargo (by CBM); import and export cargo never share a slot.
+3. Tie-breaker between suitable slots — placeholder, "to be defined with users".
+
+Approved / output view. Shows the plan once every container is approved, framed as "recorded in cFMS" with the export-load-plan / receiving-unstuffing note from §2. A visible "overwrite manually" control stays available per container.
+
+4. Dummy data (illustrative, not real)
+
+Build a small, fixed dataset. There is no need for a backend or persistence beyond in-memory / localStorage.
+
+Warehouse layout, modelled on "CFS Layout plan (002).docx":
+- Building: 8 column bays east–west (14 m + 7 × 12 m) and 4 rows north–south (13.6 m, 15.4 m, 15.4 m, 16 m). The dock (truck bays with levellers) is along the north wall. Office top-left; a central dividing wall.
+- Zones, in their positions on the plan:
+  - Cargo Bay (CB) × 3 and 2 Tier Rack (2TR) × 3 — general storage.
+  - Odd Size (ODD) × 2.
+  - Long Length Storage (LL): two strips just inside the dock, plus two areas shown in the truck-bay strip (see open question below).
+  - Local Cargo (LC) × 4.
+  - Staging Area (STAGE) × 2, KIOSK × 3, and High Risk Storage (HRS, 80 m²) — non-allocatable.
+- Slots: each allocatable zone is divided into slots along the column grid, named by zone (e.g. CB2-03). Each slot has an id, zone, map coordinates, max CBM, current status (free / occupied / partly available, with available CBM), and an approximate m² for reference. Capacity is in CBM to match the booking data.
+- HRS is drawn but never allocated to. There is no dangerous-goods rule in this baseline.
+- Open question, recorded rather than decided: the two LL areas in the truck-bay strip at the top of the plan may be outdoor/covered LL storage or a labelling slip. They are shown as LL in the prototype, and this needs confirming with users.
+
+Containers/bookings, covering every rule case:
+- One LCL container with 2–3 bookings consolidated into one slot.
+- One long-length booking that must go to LL, not a regular slot.
+- One over-height / odd-size booking that must go to ODD.
+- One local import booking that must go to LC.
+- Two containers where import and export cargo must not share a slot.
+- At least one slot-sizing edge case: a container that just barely fits, and one that fits no free slot, to exercise the "no eligible slot" path.
+- One booking with an unconfirmed outgoing-container mapping, to drive the flag in step 1.
+
+The current-state space data should include a few slots the system believes are free but that make sense to correct in step 2. This keeps the feedback loop demoable.
+
+5. "AI suggests reallocation" — scripted, not a live model call
+
+Use canned-but-realistic responses keyed off a small set of rehearsed input phrases, so the demo is reliable live and needs no API key:
+- "this container needs to be closer to the dock" → suggest the nearest free eligible slot to the dock (north wall).
+- "this slot is actually occupied" → record the slot as occupied (the same correction mechanism as step 2, with the reason "reported during review") and suggest the next eligible slot in the same zone.
+- An unrecognised phrase → a generic fallback ("I can suggest a nearby eligible slot — want me to?") rather than a dead end.
+
+Scope boundary: this is a per-container conversation, not a whole-plan one (see §2).
+
+The rules engine itself should be real, not cosmetic. Implement the actual ordered rules (zone eligibility → container fits slot → tie-breaker) against the dummy data and the user-corrected space. The map should be genuinely computed, so a reviewer poking at edge cases gets a real (if simple) result, not a static picture. The reason code shown per slot (§2) should come from this same logic, not be separately hard-coded.
+
+6. Explicitly out of scope for this prototype
+- No real cFMS integration, no login/auth, no backend/database.
+- No scan-based confirmation, live space alerts, or self-service rule configuration (enhancement-roadmap items, not baseline). The step-2 slot correction is a manual, user-initiated check. It is not a live space alert.
+- No import allocation, transshipment planning, or multi-day optimisation. That is a larger, separately proposed concept, not this baseline; don't build toward it.
+- No dangerous-goods / high-risk allocation rule. HRS is drawn but not allocated.
+- No whole-plan natural-language replanning. Reallocation feedback is per-container only (§2, §5).
+- No deployment. It runs locally only (npm run dev).
+
+7. Tech stack
+
+React + Vite. Confirmed. This is a disposable demo, so optimise for fast iteration over long-term structure. See §10 for the constraint the production front end places on how the map is built.
+
+8. Visual style
+
+The real cFMS screenshots in this folder, image (1).png and image (2).png, are the primary reference for look, feel and colour scheme. Where they conflict with the notes below, the screenshots win. The cFMS palette is:
+- a dark navy/indigo icon rail
+- a white top bar with a centred page title
+- full-width coloured section header bars (green, pink/red)
+- lavender panel/modal headers
+- a numbered horizontal stepper
+- filled blue pill primary buttons and small bordered secondary buttons
+- dense tables with light grey headers
+- cream/orange callouts
+
+Earlier notes, now secondary: light pastel rounded cards; an orange accent for the final "recorded in cFMS" state (but cFMS also uses orange for "on hold" callouts, so make the endpoint distinct another way if needed); numbered circular badges for the sequential steps; clean sans-serif type; simple arrow connectors between steps.
+
+9. Status
+
+Sprint 1 was built and reviewed. This v2 brief records the review decisions, and Sprint 1 is being reworked against it. See the Sprints/ folder for the sprint-by-sprint plan.
+
+10. Production context — Oracle APEX
+
+The real application's front end is built in Oracle APEX. The prototype's UI patterns, especially the floor-plan map, must be things that can be rebuilt in APEX.
+
+The map should therefore be built as plain SVG shapes positioned from a coordinates table (one row per zone/slot: x, y, width, height, zone, status). Status colours and click behaviour should be simple. Do not use React-only map or diagram libraries.
+
+In APEX this maps to a Dynamic Content region or a Template Component rendering SVG from a SQL query, with clicks opening a modal dialog page via a Dynamic Action. APEX's built-in Map region is for geographic maps and is not the right fit for an indoor floor plan.
