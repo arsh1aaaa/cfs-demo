@@ -3,13 +3,16 @@
 // (a Dynamic Content region / Template Component emitting this SVG from a SQL query,
 // with slot clicks wired to a Dynamic Action that opens a modal dialog page).
 //
-// Reused by Sprint 2+ for the plan overlay: pass `renderSlotExtra` to draw on top of slots.
+// Two modes, one component:
+//   - space mode (Home, step 2): slots are coloured by status and show their free CBM
+//   - plan mode (Plan view): pass `planBySlot` (slotId → assignment); planned slots show the
+//     container and the rule that placed it. `renderSlotExtra` can draw anything on top.
 import { ZONE_TYPES } from '../../data/layout.js';
 import { statusLabel } from '../../data/derive.js';
 
 const PAD = { left: 2, top: 3, right: 2, bottom: 3 };
 
-function slotText(s) {
+function slotSub(s) {
   switch (s.status) {
     case 'free':
       return `${s.availableCbm} CBM`;
@@ -27,36 +30,60 @@ function slotText(s) {
 // Shrink text to fit the available length (rough average glyph width ≈ 0.6 em).
 const fit = (text, avail, max) => Math.min(max, avail / (text.length * 0.6));
 
-function SlotLabel({ s }) {
+// lines: [{ t, max, bold?, cls? }], stacked top to bottom. Narrow tall slots are rotated.
+function SlotLabel({ s, lines }) {
   const vertical = s.w < 5.2 && s.h > s.w;
   const len = vertical ? s.h - 1 : s.w - 1;
-  const idSize = fit(s.id, len, 1.15);
-  const sub = slotText(s);
-  const subSize = fit(sub, len, 1.0);
+  const sized = lines.map((l) => ({ ...l, size: fit(l.t, len, l.max) }));
+  const gap = 0.3;
+  const total = sized.reduce((n, l) => n + l.size + gap, 0) - gap;
+
   if (vertical) {
     const cx = s.x + s.w / 2;
     const cy = s.y + s.h / 2;
+    // In the rotated frame, stacking down in y spreads the lines across the slot's width.
+    let y = cy - total / 2;
     return (
       <g transform={`rotate(-90 ${cx} ${cy})`} className="slot-label">
-        <text x={cx} y={cy - 0.2} textAnchor="middle" fontSize={idSize} fontWeight="600">{s.id}</text>
-        <text x={cx} y={cy + subSize + 0.1} textAnchor="middle" fontSize={subSize} className="slot-sub">{sub}</text>
+        {sized.map((l, i) => {
+          y += l.size;
+          const el = (
+            <text key={i} x={cx} y={y} textAnchor="middle" fontSize={l.size} fontWeight={l.bold ? 600 : 400} className={l.cls}>
+              {l.t}
+            </text>
+          );
+          y += gap;
+          return el;
+        })}
       </g>
     );
   }
+
+  let y = s.y + 0.4;
   return (
     <g className="slot-label">
-      <text x={s.x + 0.5} y={s.y + 0.5 + idSize} fontSize={idSize} fontWeight="600">{s.id}</text>
-      <text x={s.x + 0.5} y={s.y + 0.9 + idSize + subSize} fontSize={subSize} className="slot-sub">{sub}</text>
+      {sized.map((l, i) => {
+        y += l.size;
+        const el = (
+          <text key={i} x={s.x + 0.5} y={y} fontSize={l.size} fontWeight={l.bold ? 600 : 400} className={l.cls}>
+            {l.t}
+          </text>
+        );
+        y += gap;
+        return el;
+      })}
     </g>
   );
 }
 
 export default function FloorPlanMap({
-  building, areas, slots, dock, selectedId, onSlotClick, interactive = true, renderSlotExtra,
+  building, areas, slots, dock, selectedId, onSlotClick, interactive = true,
+  planBySlot, renderSlotExtra,
 }) {
   const vb = `${-PAD.left} ${-PAD.top} ${building.width + PAD.left + PAD.right} ${building.height + PAD.top + PAD.bottom}`;
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
+  const planMode = !!planBySlot;
 
   return (
     <div className="floorplan">
@@ -118,23 +145,35 @@ export default function FloorPlanMap({
         {slots.map((s) => {
           const area = areaById[s.area];
           const selected = s.id === selectedId;
+          const plan = planBySlot ? planBySlot[s.id] : undefined;
+          const lines = plan
+            ? [
+                { t: s.id, max: 1.1, bold: true },
+                { t: plan.containerId.replace(/^DEMU/, ''), max: 1.05, bold: true, cls: 'slot-cont' },
+                { t: plan.reason.short, max: 0.9, cls: 'slot-sub' },
+              ]
+            : [
+                { t: s.id, max: 1.15, bold: true },
+                { t: slotSub(s), max: 1.0, cls: 'slot-sub' },
+              ];
           return (
             <g
               key={s.id}
-              className={`slot st-${s.status} ${selected ? 'selected' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
+              className={`slot st-${plan ? 'proposed' : s.status} ${selected ? 'selected' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
               onClick={interactive && onSlotClick ? () => onSlotClick(s.id) : undefined}
             >
               <title>
                 {`${s.id} · ${ZONE_TYPES[s.zone].label}\n${statusLabel(s)}\nMax ${s.maxCbm} CBM · ≈ ${s.approxM2} m²`}
+                {plan ? `\nProposed: ${plan.containerId}\n${plan.reason.text}` : ''}
                 {s.corrected ? `\nUser-corrected: ${s.correction.reason}` : ''}
                 {area.openQuestion ? '\nOpen question: LL in the truck-bay strip, to confirm with users' : ''}
               </title>
               <rect x={s.x} y={s.y} width={s.w} height={s.h} className="slot-rect" />
-              <SlotLabel s={s} />
+              <SlotLabel s={s} lines={lines} />
               {s.corrected && (
                 <path d={`M ${s.x + s.w - 2} ${s.y} L ${s.x + s.w} ${s.y} L ${s.x + s.w} ${s.y + 2} Z`} className="corrected-mark" />
               )}
-              {renderSlotExtra && renderSlotExtra(s)}
+              {renderSlotExtra && renderSlotExtra(s, plan)}
             </g>
           );
         })}
@@ -149,12 +188,14 @@ export default function FloorPlanMap({
       </svg>
 
       <div className="map-legend">
+        {planMode && <span><i className="lg st-proposed" /> Proposed</span>}
         <span><i className="lg st-free" /> Free</span>
         <span><i className="lg st-partial" /> Partly available</span>
         <span><i className="lg st-occupied" /> Occupied</span>
         <span><i className="lg st-blocked" /> Blocked</span>
         <span><i className="lg lg-corrected" /> User-corrected</span>
         <span><i className="lg lg-fixed" /> Not allocatable</span>
+        {planMode && <span><i className="lg-warn">⚠</i> Mapping unconfirmed</span>}
         <span className="legend-zones">
           CB Cargo Bay · 2TR 2 Tier Rack · ODD Odd Size · LL Long Length · LC Local Cargo
         </span>

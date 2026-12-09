@@ -6,6 +6,7 @@ import { IconArrowDown, IconCheck } from '../Icons.jsx';
 import StepCard from './StepCard.jsx';
 import ShipmentResult from './ShipmentResult.jsx';
 import SpaceCheck from './SpaceCheck.jsx';
+import AssignmentTable from '../plan/AssignmentTable.jsx';
 
 const STEPS = [
   { key: 'retrieve', label: 'Retrieve & confirm data' },
@@ -21,7 +22,7 @@ function nextDayLabel() {
 
 export default function HomeScreen() {
   const { state, dispatch } = useAppState();
-  const { steps } = state;
+  const { steps, plan } = state;
   const timers = useRef([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -45,7 +46,7 @@ export default function HomeScreen() {
         <ol className="stepper">
           {STEPS.map((s, i) => (
             <li key={s.key} className={`stepper-item st-${steps[s.key]}`}>
-              <span className="stepper-dot">{steps[s.key] === 'confirmed' ? '✓' : i + 1}</span>
+              <span className="stepper-dot">{steps[s.key] === 'confirmed' || steps[s.key] === 'done' ? '✓' : i + 1}</span>
               <span className="stepper-label">{s.label}</span>
               {i < STEPS.length - 1 && <span className="stepper-line" />}
             </li>
@@ -136,6 +137,7 @@ export default function HomeScreen() {
                   <IconCheck size={13} /> Space confirmed
                   {correctionCount > 0 && ` with ${correctionCount} correction${correctionCount > 1 ? 's' : ''}`}
                 </span>
+                <span className="dim">{plan ? 'Editing space discards the generated plan.' : ''}</span>
                 <button className="btn" onClick={() => dispatch({ type: 'REOPEN_SPACE' })}>Edit space checks</button>
               </div>
             ) : null
@@ -152,11 +154,39 @@ export default function HomeScreen() {
           description="Run the allocation rules against the confirmed data and corrected space, then propose a location for each container."
           status={steps.generate}
           actionLabel="Generate plan"
+          runningLabel="Applying allocation rules…"
           lockedHint="Unlocks once step 2 space is confirmed."
-          actionDisabled
-          actionDisabledHint="Plan generation is built in Sprint 2."
-          onRun={() => {}}
-        />
+          doneLabel="Plan generated"
+          onRun={() => {
+            dispatch({ type: 'STEP_RUNNING', step: 'generate' });
+            timers.current.push(setTimeout(() => dispatch({ type: 'GENERATE_PLAN' }), 1200));
+          }}
+          footer={
+            plan ? (
+              <div className="confirm-row">
+                <span className="confirmed-note"><IconCheck size={13} /> Plan ready for review</span>
+                <button className="btn btn-primary" onClick={() => dispatch({ type: 'NAVIGATE', view: 'plan' })}>
+                  Open plan
+                </button>
+              </div>
+            ) : null
+          }
+        >
+          {plan && (
+            <div className="result">
+              <p className="summary-line">
+                {state.data.containers.length} containers: {plan.assignments.length} placed
+                {plan.unallocated.length > 0
+                  ? `, ${plan.unallocated.length} need${plan.unallocated.length === 1 ? 's' : ''} attention`
+                  : ', none need attention'}.
+              </p>
+              <AssignmentTable containers={state.data.containers} plan={plan} />
+              <p className="hint-line">
+                Rules applied in order: zone eligibility → container fits slot → tie-breaker (placeholder, to be defined with users).
+              </p>
+            </div>
+          )}
+        </StepCard>
       </div>
     </div>
   );

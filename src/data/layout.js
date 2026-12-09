@@ -80,7 +80,9 @@ export const AREAS = [
 const CURRENT_STATE = {
   'CB1-01': { status: 'occupied', maxCbm: 34 },
   'CB1-02': { status: 'occupied' },
-  'CB1-04': { status: 'partial', availableCbm: 12 },
+  // Partly occupied by existing import cargo: 24 CBM free. An export container that would fit by
+  // size is still refused here (import and export never share a slot).
+  'CB1-04': { status: 'partial', availableCbm: 24, existingDirection: 'import' },
   'CB2-01': { status: 'occupied' },
   'CB2-04': { status: 'occupied' },
   'CB2-06': { status: 'occupied' },
@@ -89,7 +91,7 @@ const CURRENT_STATE = {
   '2TR2-01': { status: 'occupied' },
   '2TR2-02': { status: 'occupied' },
   '2TR2-04': { status: 'occupied' },
-  '2TR2-05': { status: 'partial', availableCbm: 14 },
+  '2TR2-05': { status: 'partial', availableCbm: 14, existingDirection: 'export' },
   '2TR2-06': { status: 'occupied' },
   '2TR2-08': { status: 'occupied' },
   '2TR3-01': { status: 'occupied' },
@@ -139,6 +141,8 @@ function buildSlots() {
           maxCbm,
           status: st.status,
           availableCbm,
+          // Direction of cargo already in a partly-occupied slot (null = none / unknown).
+          existingDirection: st.existingDirection ?? null,
         });
       }
     }

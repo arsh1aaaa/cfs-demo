@@ -103,6 +103,9 @@ export function effectiveSlots(slots, corrections) {
       ...s,
       status: c.type,
       availableCbm,
+      // The user doesn't tell us what direction the leftover cargo is, so only keep the
+      // system's value when it was already partly occupied.
+      existingDirection: c.type === 'partial' && s.status === 'partial' ? s.existingDirection : null,
       corrected: true,
       correction: c,
       system: { status: s.status, availableCbm: s.availableCbm },
@@ -115,7 +118,7 @@ export function statusLabel(slot) {
     case 'free':
       return 'Free';
     case 'partial':
-      return `Partly available (${slot.availableCbm} CBM free)`;
+      return `Partly available (${slot.availableCbm} CBM free${slot.existingDirection ? `, holds ${slot.existingDirection} cargo` : ''})`;
     case 'occupied':
       return 'Occupied';
     case 'blocked':
