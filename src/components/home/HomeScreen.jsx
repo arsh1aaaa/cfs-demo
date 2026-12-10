@@ -137,7 +137,13 @@ export default function HomeScreen() {
                   <IconCheck size={13} /> Space confirmed
                   {correctionCount > 0 && ` with ${correctionCount} correction${correctionCount > 1 ? 's' : ''}`}
                 </span>
-                <span className="dim">{plan ? 'Editing space discards the generated plan and any approvals.' : ''}</span>
+                <span className="dim">
+                  {plan
+                    ? plan.recordedAt
+                      ? 'Editing space discards the recorded plan. To change one location, overwrite it on the recorded plan instead.'
+                      : 'Editing space discards the generated plan and any approvals.'
+                    : ''}
+                </span>
                 <button className="btn" onClick={() => dispatch({ type: 'REOPEN_SPACE' })}>Edit space checks</button>
               </div>
             ) : null
@@ -164,9 +170,13 @@ export default function HomeScreen() {
           footer={
             plan ? (
               <div className="confirm-row">
-                <span className="confirmed-note"><IconCheck size={13} /> Plan ready for review</span>
+                {plan.recordedAt ? (
+                  <span className="recorded-inline"><IconCheck size={13} /> Approved · Recorded in cFMS</span>
+                ) : (
+                  <span className="confirmed-note"><IconCheck size={13} /> Plan ready for review</span>
+                )}
                 <button className="btn btn-primary" onClick={() => dispatch({ type: 'NAVIGATE', view: 'plan' })}>
-                  Open plan
+                  {plan.recordedAt ? 'Open recorded plan' : 'Open plan'}
                 </button>
               </div>
             ) : null

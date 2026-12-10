@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../state/AppState.jsx';
-import { containerProfile, slotEligibility } from '../../engine/rules.js';
+import { containerProfile } from '../../engine/rules.js';
+import { planApprovalBlockers } from '../../state/AppState.jsx';
+import usePick from './usePick.js';
 import { SectionBar } from '../Shell.jsx';
 import { IconWarn, IconSpark } from '../Icons.jsx';
 import FloorPlanMap from '../map/FloorPlanMap.jsx';
@@ -41,6 +43,7 @@ export default function PlanView() {
   const needAttention = plan.unallocated.length + flagged.length;
   const corrections = plan.slots.filter((s) => s.corrected).length;
   const aiOverlay = reassign ? null : overlayFor(state.ai, aiFocus, plan, data.containers);
+  const blockers = planApprovalBlockers(plan, data.containers);
 
   // "Approve & next": the next container after this one (in list order, wrapping) that still
   // needs the reviewer: proposed, in a slot reported unavailable, or not placed.
@@ -57,43 +60,7 @@ export default function PlanView() {
 
   // Reassign mode: classify every slot for the container being moved, using the same engine
   // check that built the plan.
-  const pick = useMemo(() => {
-    if (!reassign) return null;
-    const profile = profileById[reassign.containerId];
-    const current = assignmentByContainer[reassign.containerId]?.slotId;
-    const out = {};
-    for (const s of plan.slots) {
-      if (s.id === current) { out[s.id] = { kind: 'cur' }; continue; }
-      const e = slotEligibility(profile, s, undefined);
-      if (!e.ok) { out[s.id] = { kind: 'no', why: e.why }; continue; }
-      const other = planBySlot[s.id];
-      out[s.id] = {
-        kind: 'ok',
-        conflict: other ? other.containerId : undefined,
-        conflictStatus: other?.status,
-        target: reassign.pending === s.id,
-      };
-    }
-    return out;
-  }, [reassign, plan, profileById, assignmentByContainer, planBySlot]);
-
-  const eligible = useMemo(() => {
-    if (!pick) return [];
-    const cbm = profileById[reassign.containerId].cbm;
-    return plan.slots
-      .filter((s) => pick[s.id].kind === 'ok')
-      .map((slot) => {
-        const other = planBySlot[slot.id];
-        return { slot, conflict: other ? { containerId: other.containerId, status: other.status } : null };
-      })
-      // free slots first, then closest fit, then id
-      .sort(
-        (x, y) =>
-          (x.conflict ? 1 : 0) - (y.conflict ? 1 : 0) ||
-          x.slot.availableCbm - cbm - (y.slot.availableCbm - cbm) ||
-          x.slot.id.localeCompare(y.slot.id, undefined, { numeric: true })
-      );
-  }, [pick, plan, planBySlot, profileById, reassign]);
+  const { pick, eligible } = usePick(reassign, plan, profileById);
 
   const selectedSlotId = reassign?.pending
     ? reassign.pending
@@ -209,6 +176,30 @@ export default function PlanView() {
           {corrections > 0 ? ` (${corrections} user correction${corrections > 1 ? 's' : ''} applied)` : ' (no corrections made)'}.
           Select a container to approve it or move it to another eligible slot, or tell the AI what's wrong on the floor. The tie-breaker between suitable slots is a placeholder, to be defined with users.
         </p>
+        {blockers.unplaced.length + blockers.slotIssues.length > 0 ? (
+          <div className="callout callout-warn approval-gate">
+            <IconWarn size={16} />
+            <div>
+              <strong>The plan can't reach Approved yet.</strong>{' '}
+              {blockers.unplaced.length > 0 && (
+                <>
+                  {blockers.unplaced.join(', ')} {blockers.unplaced.length === 1 ? 'has' : 'have'} no slot, and every container needs one
+                  before the plan can be recorded. Place {blockers.unplaced.length === 1 ? 'it' : 'them'} with manual reassign or Ask AI, or correct the space in step 2 if a slot is wrong.{' '}
+                </>
+              )}
+              {blockers.slotIssues.length > 0 && (
+                <>
+                  {blockers.slotIssues.join(', ')} {blockers.slotIssues.length === 1 ? 'is' : 'are'} in a slot reported unavailable and must be moved first.
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="gate-note">
+            The plan is approved, and recorded in cFMS, once all {total} containers are individually approved
+            {blockers.toApprove.length ? ` (${blockers.toApprove.length} to go)` : ''}.
+          </p>
+        )}
       </div>
 
       <div className="plan-body">
@@ -295,13 +286,15 @@ export default function PlanView() {
           </div>
         )}
 
-        <div className="mini-head">All containers</div>
-        <AssignmentTable
-          containers={data.containers}
-          plan={plan}
-          selectedId={sel?.kind === 'container' ? sel.id : null}
-          onSelect={selectContainer}
-        />
+        <div className="flush-section">
+          <SectionBar title={`All containers (${total})`} tone="pink" />
+          <AssignmentTable
+            containers={data.containers}
+            plan={plan}
+            selectedId={sel?.kind === 'container' ? sel.id : null}
+            onSelect={selectContainer}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,234 @@
+import { useMemo, useState } from 'react';
+import { useAppState } from '../../state/AppState.jsx';
+import { ZONE_TYPES } from '../../data/layout.js';
+import { containerProfile } from '../../engine/rules.js';
+import { SectionBar } from '../Shell.jsx';
+import { IconCheck, IconDoc } from '../Icons.jsx';
+import FloorPlanMap from '../map/FloorPlanMap.jsx';
+import { ReassignPicker } from './DetailPanel.jsx';
+import usePick from './usePick.js';
+
+// Sprint 5: the plan once every container has been individually approved, framed as
+// "recorded in cFMS" (never "written to the export load plan"). The reviewer can still overwrite
+// a location manually, as staff handwrite over a printed plan today; the plan stays recorded.
+
+const fmtDate = (d) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const fmtTime = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+const SURFACES = {
+  export: 'Export load plan',
+  import: 'Receiving / unstuffing record',
+};
+
+const STEPS = ['Retrieve data', 'Verify space', 'Generate plan', 'Review & approve', 'Recorded in cFMS'];
+
+export default function OutputView() {
+  const { state, dispatch } = useAppState();
+  const { plan, data } = state;
+  const [selId, setSelId] = useState(null);
+  const [reassign, setReassign] = useState(null); // overwrite picker: { containerId, pending, msg }
+
+  const containerById = useMemo(() => Object.fromEntries(data.containers.map((c) => [c.id, c])), [data]);
+  const profileById = useMemo(() => Object.fromEntries(data.containers.map((c) => [c.id, containerProfile(c)])), [data]);
+  const byContainer = useMemo(() => Object.fromEntries(plan.assignments.map((a) => [a.containerId, a])), [plan]);
+  const { pick, eligible, planBySlot } = usePick(reassign, plan, profileById);
+
+  const recorded = new Date(plan.recordedAt);
+  const forDay = new Date(recorded);
+  forDay.setDate(forDay.getDate() + 1);
+  const overwritten = plan.assignments.filter((a) => a.overwritten);
+  const counts = { export: 0, import: 0 };
+  data.containers.forEach((c) => { counts[c.direction] += 1; });
+
+  const select = (id) => { setReassign(null); setSelId(id); };
+  const startOverwrite = (id) => { setSelId(id); setReassign({ containerId: id, pending: null, msg: null }); };
+  const handlers = {
+    onPickSlot: (slotId) => setReassign((r) => ({ ...r, pending: slotId, msg: null })),
+    onCancelReassign: () => setReassign(null),
+    onConfirmMove: (containerId, slotId) => {
+      dispatch({ type: 'OVERWRITE', containerId, slotId });
+      setReassign(null);
+    },
+  };
+
+  const onSlotClick = (slotId) => {
+    if (reassign) {
+      const st = pick[slotId];
+      if (st.kind === 'ok') handlers.onPickSlot(slotId);
+      else if (st.kind === 'cur') setReassign((r) => ({ ...r, pending: null, msg: `${slotId} is where this container already is.` }));
+      else setReassign((r) => ({ ...r, pending: null, msg: `${slotId} can't take ${r.containerId}: ${st.why}.` }));
+      return;
+    }
+    const a = planBySlot[slotId];
+    select(a ? a.containerId : null);
+  };
+
+  const sel = selId ? containerById[selId] : null;
+  const selA = selId ? byContainer[selId] : null;
+
+  return (
+    <div className="page">
+      <SectionBar
+        title={`Approved allocation plan · ${fmtDate(forDay)}`}
+        tone="green"
+        right={
+          <button className="btn btn-on-bar" onClick={() => dispatch({ type: 'NAVIGATE', view: 'home' })}>
+            ← Back to steps
+          </button>
+        }
+      />
+      <div className="panel output-head">
+        <ol className="stepper">
+          {STEPS.map((s, i) => (
+            <li key={s} className={`stepper-item st-done ${i === STEPS.length - 1 ? 'st-recorded' : ''}`}>
+              <span className="stepper-dot">✓</span>
+              <span className="stepper-label">{s}</span>
+              {i < STEPS.length - 1 && <span className="stepper-line" />}
+            </li>
+          ))}
+        </ol>
+
+        <div className="output-status">
+          <div className="recorded-stamp" role="status">
+            <span className="recorded-icon"><IconCheck size={18} /></span>
+            <div>
+              <div className="recorded-title">Approved · Recorded in cFMS</div>
+              <div className="recorded-sub">
+                All {data.containers.length} containers approved individually by the reviewer · recorded {fmtDate(recorded)}, {fmtTime(recorded)}
+                {overwritten.length > 0 && ` · ${overwritten.length} manually overwritten since`}
+              </div>
+            </div>
+          </div>
+          <div className="output-note">
+            <IconDoc size={16} />
+            <div>
+              <strong>Where this shows up.</strong> For export cargo this surfaces on the export load plan; for
+              import/unstuffing cargo it would surface on the corresponding receiving/unstuffing record.
+              <div className="dim">This plan: {counts.export} export → export load plan · {counts.import} import → receiving / unstuffing record.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="plan-body">
+        <div className="map-layout">
+          <div className="map-card">
+            {reassign && (
+              <div className="pick-banner">
+                Overwriting the location of <strong>{reassign.containerId}</strong>: highlighted slots are eligible, greyed-out slots are not.
+              </div>
+            )}
+            <FloorPlanMap
+              building={data.building}
+              areas={data.areas}
+              slots={plan.slots}
+              dock={data.dock}
+              selectedId={reassign?.pending ?? selA?.slotId ?? null}
+              onSlotClick={onSlotClick}
+              planBySlot={planBySlot}
+              pick={pick}
+            />
+          </div>
+
+          <aside className="side-panel">
+            <div className="side-panel-head">
+              <span>{sel ? `Recorded location · ${sel.id}` : 'Recorded location'}</span>
+              {sel && <button className="icon-btn" onClick={() => select(null)} aria-label="Close">×</button>}
+            </div>
+            <div className="side-panel-body">
+              {!sel ? (
+                <p className="dim">
+                  Select a container on the map or in the table to see its recorded location. Use
+                  “Overwrite manually” if the floor needs it to go somewhere else.
+                </p>
+              ) : (
+                <>
+                  <dl className="kv">
+                    <dt>Status</dt>
+                    <dd>
+                      <span className="status-pill done">Approved</span>
+                      {selA.overwritten && <span className="flag flag-overwrite">✎ Manually overwritten</span>}
+                    </dd>
+                    <dt>Direction</dt><dd><span className={`dir dir-${sel.direction}`}>{sel.direction}</span></dd>
+                    <dt>Total</dt><dd>{profileById[sel.id].cbm.toFixed(1)} CBM · {profileById[sel.id].label}</dd>
+                    <dt>Slot</dt><dd><strong>{selA.slotId}</strong> · {ZONE_TYPES[selA.zone].label}</dd>
+                    {selA.overwritten && <><dt>Was</dt><dd>{selA.overwritten.from} (as approved)</dd></>}
+                    <dt>Surfaces on</dt><dd>{SURFACES[sel.direction]}</dd>
+                  </dl>
+                  <div className="actions">
+                    {reassign ? (
+                      <ReassignPicker
+                        container={sel}
+                        assignment={selA}
+                        reassign={reassign}
+                        eligible={eligible}
+                        handlers={handlers}
+                        mode="overwrite"
+                      />
+                    ) : (
+                      <button className="btn btn-block" onClick={() => startOverwrite(sel.id)}>✎ Overwrite manually</button>
+                    )}
+                  </div>
+                  <div className="reason-box">
+                    <div className="form-title">Why here</div>
+                    <p className="reason-text">{selA.reason.text}.</p>
+                    <ol className="trace-list">{selA.reason.trace.map((t, i) => <li key={i}>{t}</li>)}</ol>
+                  </div>
+                </>
+              )}
+            </div>
+          </aside>
+        </div>
+
+        <div>
+          <SectionBar title={`Recorded locations (${data.containers.length})`} tone="pink" />
+          <div className="table-wrap flush">
+            <table className="grid-table">
+              <thead>
+                <tr>
+                  <th>Container</th>
+                  <th>Slot</th>
+                  <th>Zone</th>
+                  <th>Direction</th>
+                  <th>Surfaces on</th>
+                  <th className="num">CBM</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {data.containers.map((c) => {
+                  const a = byContainer[c.id];
+                  return (
+                    <tr key={c.id} className={`row-click ${selId === c.id ? 'row-selected' : ''}`} onClick={() => select(c.id)}>
+                      <td className="nowrap"><strong>{c.id}</strong>{c.isLCL && <span className="flag flag-lcl">LCL</span>}</td>
+                      <td className="nowrap"><strong>{a.slotId}</strong></td>
+                      <td>{ZONE_TYPES[a.zone].label}</td>
+                      <td><span className={`dir dir-${c.direction}`}>{c.direction}</span></td>
+                      <td>{SURFACES[c.direction]}</td>
+                      <td className="num">{profileById[c.id].cbm.toFixed(1)}</td>
+                      <td className="nowrap">
+                        <span className="status-pill done">Approved</span>
+                        {a.overwritten && (
+                          <span className="flag flag-overwrite" title={`Overwritten from ${a.overwritten.from}`}>✎ Manually overwritten</span>
+                        )}
+                      </td>
+                      <td className="nowrap">
+                        <button
+                          className="btn btn-xs"
+                          onClick={(e) => { e.stopPropagation(); startOverwrite(c.id); document.querySelector('.map-layout')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                        >
+                          Overwrite manually
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

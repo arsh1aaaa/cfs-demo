@@ -157,8 +157,11 @@ export default function DetailPanel({
   );
 }
 
-function ReassignPicker({ container, assignment, reassign, pick, eligible, handlers }) {
+// mode 'reassign' (Plan view) or 'overwrite' (recorded plan). In overwrite mode a conflicting
+// slot is shown but can't be confirmed: a recorded plan never leaves a container without a slot.
+export function ReassignPicker({ container, assignment, reassign, eligible, handlers, mode = 'reassign' }) {
   const target = reassign.pending ? eligible.find((e) => e.slot.id === reassign.pending) : null;
+  const overwrite = mode === 'overwrite';
 
   return (
     <div className="picker">
@@ -177,7 +180,7 @@ function ReassignPicker({ container, assignment, reassign, pick, eligible, handl
 
       {target ? (
         <div className="confirm-box">
-          <div className="form-title">Move {container.id} to {target.slot.id}?</div>
+          <div className="form-title">{overwrite ? `Overwrite ${container.id}: move to ${target.slot.id}?` : `Move ${container.id} to ${target.slot.id}?`}</div>
           <dl className="kv">
             <dt>Zone</dt><dd>{ZONE_TYPES[target.slot.zone].label}</dd>
             <dt>Space</dt><dd>{container.bookings.reduce((n, b) => n + b.cbm, 0).toFixed(1)} of {target.slot.availableCbm} CBM available</dd>
@@ -185,21 +188,34 @@ function ReassignPicker({ container, assignment, reassign, pick, eligible, handl
           {target.conflict && (
             <div className="callout callout-warn">
               <IconWarn size={16} />
-              <div>
-                <strong>Conflict.</strong> {target.slot.id} currently holds <strong>{target.conflict.containerId}</strong>{' '}
-                ({target.conflict.status}). Moving {container.id} there will displace it to Needs attention
-                {target.conflict.status === 'approved' ? ' and remove its approval' : ''}.
-              </div>
+              {overwrite ? (
+                <div>
+                  <strong>Conflict.</strong> {target.slot.id} holds <strong>{target.conflict.containerId}</strong> in the
+                  recorded plan. Overwriting here would leave it without a slot, so it isn't allowed. Overwrite{' '}
+                  {target.conflict.containerId} to another slot first, or choose a free slot.
+                </div>
+              ) : (
+                <div>
+                  <strong>Conflict.</strong> {target.slot.id} currently holds <strong>{target.conflict.containerId}</strong>{' '}
+                  ({target.conflict.status}). Moving {container.id} there will displace it to Needs attention
+                  {target.conflict.status === 'approved' ? ' and remove its approval' : ''}.
+                </div>
+              )}
             </div>
           )}
-          {assignment?.status === 'approved' && (
+          {overwrite ? (
+            <p className="muted-note">It stays approved and the plan stays recorded. The row and slot are marked “Manually overwritten”.</p>
+          ) : assignment?.status === 'approved' && (
             <p className="muted-note">Moving resets this container to proposed: the new slot needs approving.</p>
           )}
           <button
             className="btn btn-primary btn-block"
+            disabled={overwrite && !!target.conflict}
             onClick={() => handlers.onConfirmMove(container.id, target.slot.id)}
           >
-            {target.conflict ? `Confirm and displace ${target.conflict.containerId}` : 'Confirm move'}
+            {overwrite
+              ? 'Confirm overwrite'
+              : target.conflict ? `Confirm and displace ${target.conflict.containerId}` : 'Confirm move'}
           </button>
           <button className="btn btn-block" onClick={() => handlers.onPickSlot(null)}>Choose another slot</button>
         </div>
@@ -210,8 +226,9 @@ function ReassignPicker({ container, assignment, reassign, pick, eligible, handl
           </div>
           {eligible.length === 0 ? (
             <p className="muted-note">
-              Nothing can hold this container right now. If you think a slot is wrong, correct it in
-              step 2 (Verify space), which regenerates the plan.
+              {overwrite
+                ? 'No other slot can hold this container right now.'
+                : 'Nothing can hold this container right now. If you think a slot is wrong, correct it in step 2 (Verify space), which regenerates the plan.'}
             </p>
           ) : (
             <div className="eligible-list">
@@ -219,7 +236,7 @@ function ReassignPicker({ container, assignment, reassign, pick, eligible, handl
                 <button key={slot.id} className={`eligible-item ${conflict ? 'swap' : ''}`} onClick={() => handlers.onPickSlot(slot.id)}>
                   <strong>{slot.id}</strong>
                   <span className="dim"> · {slot.zone} · {slot.availableCbm} CBM</span>
-                  {conflict && <span className="flag flag-warn">displaces {conflict.containerId}</span>}
+                  {conflict && <span className="flag flag-warn">{overwrite ? `holds ${conflict.containerId}` : `displaces ${conflict.containerId}`}</span>}
                 </button>
               ))}
             </div>

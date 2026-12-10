@@ -156,7 +156,11 @@ export default function FloorPlanMap({
             ? [
                 { t: s.id, max: 1.1, bold: true },
                 { t: plan.containerId.replace(/^DEMU/, ''), max: 1.05, bold: true, cls: 'slot-cont' },
-                { t: plan.status === 'approved' ? '✓ Approved' : plan.slotIssue ? 'Slot unavailable' : plan.reason.short, max: 0.9, cls: 'slot-sub' },
+                {
+                  t: plan.overwritten ? '✎ Overwritten' : plan.status === 'approved' ? '✓ Approved' : plan.slotIssue ? 'Slot unavailable' : plan.reason.short,
+                  max: 0.9,
+                  cls: 'slot-sub',
+                },
               ]
             : [
                 { t: s.id, max: 1.15, bold: true },
@@ -165,13 +169,14 @@ export default function FloorPlanMap({
           return (
             <g
               key={s.id}
-              className={`slot st-${plan ? plan.status : s.status} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${plan?.slotIssue ? 'slot-issue' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
+              className={`slot st-${plan ? plan.status : s.status} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${plan?.slotIssue ? 'slot-issue' : ''} ${plan?.overwritten ? 'overwritten' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
               onClick={interactive && onSlotClick ? () => onSlotClick(s.id) : undefined}
             >
               <title>
                 {`${s.id} · ${ZONE_TYPES[s.zone].label}\n${statusLabel(s)}\nMax ${s.maxCbm} CBM · ≈ ${s.approxM2} m²`}
                 {plan ? `\n${plan.status === 'approved' ? 'Approved' : 'Proposed'}: ${plan.containerId}\n${plan.reason.text}` : ''}
                 {plan?.slotIssue ? `\nSlot reported unavailable: ${plan.slotIssue}` : ''}
+                {plan?.overwritten ? `\nManually overwritten after approval (was ${plan.overwritten.from})` : ''}
                 {pk?.kind === 'no' ? `\nCannot move here: ${pk.why}` : ''}
                 {pk?.kind === 'cur' ? '\nCurrent slot' : ''}
                 {pk?.kind === 'ok' && pk.conflict ? `\nEligible, but would displace ${pk.conflict}` : ''}
@@ -249,6 +254,7 @@ export default function FloorPlanMap({
       <div className="map-legend">
         {planMode && <span><i className="lg st-proposed" /> Proposed</span>}
         {planMode && <span><i className="lg st-approved" /> Approved</span>}
+        {planMode && Object.values(planBySlot).some((a) => a.overwritten) && <span><i className="lg lg-overwritten" /> Manually overwritten</span>}
         <span><i className="lg st-free" /> Free</span>
         <span><i className="lg st-partial" /> Partly available</span>
         <span><i className="lg st-occupied" /> Occupied</span>

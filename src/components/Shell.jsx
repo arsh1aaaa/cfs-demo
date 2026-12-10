@@ -1,12 +1,13 @@
 import { useAppState } from '../state/AppState.jsx';
 import {
-  IconMenu, IconHome, IconMap, IconBox, IconTruck, IconChart, IconDoc, IconGear,
+  IconMenu, IconHome, IconMap, IconRules, IconBox, IconTruck, IconChart, IconDoc, IconGear,
   IconSearch, IconRefresh, IconBell, IconUser,
 } from './Icons.jsx';
 
 const NAV = [
   { view: 'home', label: 'Home: next-day planning', Icon: IconHome },
   { view: 'plan', label: 'Plan / location map', Icon: IconMap, needsPlan: true },
+  { view: 'rules', label: 'Allocation rules (read-only)', Icon: IconRules },
 ];
 
 // Decorative rail entries, echoing the cFMS module rail. Not interactive.
@@ -39,7 +40,7 @@ export function Rail() {
   );
 }
 
-const TITLES = { home: 'Cargo Location Planning', plan: 'Location Map' };
+const TITLES = { home: 'Cargo Location Planning', plan: 'Location Map', rules: 'Allocation Rules' };
 
 export function TopBar() {
   const { state } = useAppState();
@@ -49,7 +50,7 @@ export function TopBar() {
         <span className="brand-mark">CFS</span>
         <span className="brand-sub">Freight Management</span>
       </div>
-      <h1 className="topbar-title">{TITLES[state.view]}</h1>
+      <h1 className="topbar-title">{state.view === 'plan' && state.plan?.recordedAt ? 'Recorded Plan' : TITLES[state.view]}</h1>
       <div className="topbar-right">
         <span className="proto-tag">Prototype · dummy data</span>
         <div className="toolbar">

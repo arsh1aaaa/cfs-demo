@@ -32,6 +32,17 @@ const initialState = {
 
 const emptyAi = { entries: [], cards: {} };
 
+// What stands between the plan and the Approved state. The plan is Approved only when every
+// container has a slot (none unallocated, none in a slot reported unavailable) and each one has
+// been individually approved.
+export function planApprovalBlockers(plan, containers) {
+  const byContainer = Object.fromEntries(plan.assignments.map((a) => [a.containerId, a]));
+  const unplaced = containers.filter((c) => !byContainer[c.id]).map((c) => c.id);
+  const slotIssues = plan.assignments.filter((a) => a.slotIssue).map((a) => a.containerId);
+  const toApprove = plan.assignments.filter((a) => a.status !== 'approved' && !a.slotIssue).map((a) => a.containerId);
+  return { unplaced, slotIssues, toApprove, ready: !unplaced.length && !slotIssues.length && !toApprove.length };
+}
+
 function reducer(state, action) {
   const steps = state.steps;
   switch (action.type) {
@@ -94,16 +105,57 @@ function reducer(state, action) {
     case 'APPROVE':
     case 'UNAPPROVE': {
       if (!state.plan) return state;
+      if (state.plan.recordedAt) return state; // a recorded plan changes only by overwrite
       const status = action.type === 'APPROVE' ? 'approved' : 'proposed';
+      const assignments = state.plan.assignments.map((a) =>
+        // A container whose slot was reported unavailable can't be approved where it is.
+        a.containerId === action.containerId && !(status === 'approved' && a.slotIssue) ? { ...a, status } : a
+      );
+      const plan = { ...state.plan, assignments };
+      // Approving the last container moves the plan to Approved, framed as "recorded in cFMS".
+      if (status === 'approved' && planApprovalBlockers(plan, state.data.containers).ready) {
+        plan.recordedAt = new Date().toISOString();
+      }
+      return { ...state, plan };
+    }
+
+    case 'OVERWRITE': {
+      // Overwrite a location after the plan is recorded, as staff handwrite over a printed plan
+      // today. Same eligibility check as manual reassign. It may not displace another container
+      // (a recorded plan never leaves a container without a slot). The container stays approved
+      // and the plan stays recorded; the row and slot are marked "Manually overwritten".
+      const { plan } = state;
+      if (!plan?.recordedAt) return state;
+      const { containerId, slotId } = action;
+      const container = state.data.containers.find((c) => c.id === containerId);
+      const slot = plan.slots.find((s) => s.id === slotId);
+      if (!container || !slot) return state;
+      const profile = containerProfile(container);
+      if (!slotEligibility(profile, slot, undefined).ok) return state;
+      const previous = plan.assignments.find((a) => a.containerId === containerId);
+      if (!previous || previous.slotId === slotId) return state;
+      if (plan.assignments.some((a) => a.slotId === slotId)) return state;
+      const updated = {
+        ...previous,
+        slotId,
+        zone: slot.zone,
+        availableCbm: slot.availableCbm,
+        status: 'approved',
+        overwritten: { from: previous.overwritten?.from ?? previous.slotId, at: new Date().toISOString() },
+        reason: chosenSlotReason(
+          profile,
+          slot,
+          {
+            short: 'Overwritten',
+            text: 'Manually overwritten after approval',
+            tieText: 'Tie-breaker: not applied. The location was overwritten by the reviewer after the plan was recorded.',
+          },
+          previous.slotId
+        ),
+      };
       return {
         ...state,
-        plan: {
-          ...state.plan,
-          assignments: state.plan.assignments.map((a) =>
-            // A container whose slot was reported unavailable can't be approved where it is.
-            a.containerId === action.containerId && !(status === 'approved' && a.slotIssue) ? { ...a, status } : a
-          ),
-        },
+        plan: { ...plan, assignments: plan.assignments.map((a) => (a.containerId === containerId ? updated : a)) },
       };
     }
 
@@ -112,7 +164,7 @@ function reducer(state, action) {
       // (manual reviewer now; AI suggestion in Sprint 4). The move is re-validated here with the
       // same engine check the picker uses, so state can never hold an illegal placement.
       const { plan } = state;
-      if (!plan) return state;
+      if (!plan || plan.recordedAt) return state;
       const { containerId, slotId, by } = action;
       const container = state.data.containers.find((c) => c.id === containerId);
       const slot = plan.slots.find((s) => s.id === slotId);
@@ -156,7 +208,7 @@ function reducer(state, action) {
       // the reported slots are updated in place, and any container planned there is flagged
       // (and loses its approval) until it is moved.
       const { plan } = state;
-      if (!plan || !action.reports.length) return state;
+      if (!plan || plan.recordedAt || !action.reports.length) return state;
       const corrections = { ...state.corrections };
       let correctionOrder = state.correctionOrder;
       for (const r of action.reports) {

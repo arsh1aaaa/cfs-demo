@@ -2,6 +2,19 @@
 
 > **Process rule:** This is the final sprint. When it is done, stop and report, including how to run the full demo end to end.
 
+## Status
+
+**Built, awaiting review.** Handoff (how to run, demo script): `README.md`.
+
+### Implementation notes (decisions made while building; flag any you disagree with)
+- **End-state colour (resolves the §8 colour note):** the recorded state uses the cFMS navy from the icon rail (#2d2f83). It shows a round check stamp, "Approved · Recorded in cFMS", a navy last step "Recorded in cFMS" in the stepper, and navy "Manually overwritten" markers. Orange and cream stay reserved for cFMS-style warnings ("On hold" style callouts), so the two never read alike.
+- **Transition:** approving the last container records the plan automatically and the Plan view becomes the recorded plan (top bar "Recorded Plan"). A recorded plan can't be unapproved, reassigned or changed by Ask AI; it changes only by overwrite. Home step 3 shows "Approved · Recorded in cFMS" with "Open recorded plan".
+- **The approval gate** counts a container in a slot reported unavailable (Sprint 4) as a blocker, alongside unallocated containers. The Plan view says which containers block it and how to fix that.
+- **Overwrite conflicts:** overwrite reuses the manual reassign picker with the same eligibility checks. A slot holding another container is shown as a conflict, but the overwrite can't be confirmed there, because a recorded plan never leaves a container without a slot. Move that container first.
+- **"Surfaces on" column:** the output table maps each row to its record (export → export load plan, import → receiving / unstuffing record), so the note visibly applies to the rows.
+- **Rules view** adds a read-only reference table of the zones on the floor plan (computed from the layout data), under the three rules.
+- **Styling pass:** pages run full width as cFMS pages do. Secondary tables sit under pink section bars (Plan view "All containers", output "Recorded locations", Rules "Zones"), matching the green-then-pink pattern in image (1). The rest of the shell already followed the screenshots.
+
 ## Goal
 
 Complete the demo narrative:

@@ -1,0 +1,107 @@
+import { AREAS, SLOTS, ZONE_TYPES } from '../data/layout.js';
+import { SectionBar } from './Shell.jsx';
+
+// Sprint 5: read-only list of the active allocation rules, in the order the engine applies them
+// (src/engine/rules.js). No editing controls: self-service rule configuration is out of scope.
+
+const RULES = [
+  {
+    name: 'Zone eligibility',
+    body: (
+      <>
+        <ul className="rule-points">
+          <li>Long-length cargo → <strong>Long Length Storage (LL)</strong></li>
+          <li>Over-height / odd-size cargo → <strong>Odd Size (ODD)</strong></li>
+          <li>Local import cargo → <strong>Local Cargo (LC)</strong></li>
+          <li>All other cargo → <strong>Cargo Bay (CB)</strong> or <strong>2 Tier Rack (2TR)</strong></li>
+        </ul>
+        <p>
+          A container with mixed cargo follows its most restrictive booking. Staging, kiosks, high-risk
+          storage and the office are not allocation targets.
+        </p>
+      </>
+    ),
+  },
+  {
+    name: 'Container fits slot',
+    body: (
+      <p>
+        Each container takes one slot that can hold its cargo (by CBM), using the space available after
+        the user's space checks in step 2. Import and export cargo never share a slot.
+      </p>
+    ),
+  },
+  {
+    name: 'Tie-breaker between suitable slots',
+    placeholder: true,
+    body: (
+      <p>
+        Placeholder, <strong>“to be defined with users”</strong>. For now the prototype picks the closest fit
+        (least spare CBM), then the lowest slot id, and labels every placement it decides as a placeholder.
+      </p>
+    ),
+  },
+];
+
+export default function RulesView() {
+  const zones = Object.entries(ZONE_TYPES).map(([type, z]) => ({
+    type,
+    ...z,
+    areas: AREAS.filter((a) => a.type === type).length,
+    slots: SLOTS.filter((s) => s.zone === type).length,
+  }));
+
+  return (
+    <div className="page">
+      <SectionBar title="Active allocation rules" tone="green" right={<span>Read-only</span>} />
+      <div className="panel">
+        <p className="framing-caption">
+          The rules engine applies these in order to every container. Each placement on the plan names the rule that decided it.
+        </p>
+        <ol className="rules-list">
+          {RULES.map((r, i) => (
+            <li key={r.name} className="rule-item">
+              <span className="rule-num">{i + 1}</span>
+              <div className="rule-content">
+                <div className="rule-name">
+                  {r.name}
+                  {r.placeholder && <span className="flag flag-warn">Placeholder</span>}
+                </div>
+                {r.body}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="rules-zones">
+        <SectionBar title="Zones on the floor plan" tone="pink" />
+        <div className="table-wrap flush">
+          <table className="grid-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Zone</th>
+                <th className="num">Areas</th>
+                <th className="num">Slots</th>
+                <th>Allocation target</th>
+              </tr>
+            </thead>
+            <tbody>
+              {zones.map((z) => (
+                <tr key={z.type}>
+                  <td><strong>{z.type}</strong></td>
+                  <td>{z.label}</td>
+                  <td className="num">{z.areas}</td>
+                  <td className="num">{z.allocatable ? z.slots : '–'}</td>
+                  <td>{z.allocatable ? 'Yes' : <span className="dim">No, drawn for orientation only</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted-note rules-foot">Rules can't be edited here. Changing them is outside this prototype.</p>
+      </div>
+    </div>
+  );
+}

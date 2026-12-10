@@ -73,7 +73,7 @@ button { font: inherit; }
 .user-chip { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); }
 
 .content { flex: 1; overflow: auto; }
-.page { padding: 10px 12px 40px; max-width: 1280px; }
+.page { padding: 10px 12px 40px; max-width: 1680px; }
 
 /* ---------- Section bars (cFMS "Carrier Contract" / "Cost Detail") ---------- */
 .section-bar {
@@ -455,3 +455,53 @@ button { font: inherit; }
 .floorplan .slot.slot-issue .slot-rect { fill: #fde2e2; stroke: #c0392b; stroke-width: 0.35; }
 .lg-ai { background: rgba(109, 75, 216, 0.15); border: 1.5px solid var(--ai) !important; }
 .lg-ai-problem { background: #fff; border: 1.5px dashed #c0392b !important; }
+
+/* ---------- Approved / recorded output (Sprint 5) ----------
+   The end state is navy (the cFMS rail colour) with a check stamp. Orange/cream stays reserved
+   for cFMS-style "On hold" / warning callouts, so the two never read alike. */
+:root { --recorded: #2d2f83; --recorded-soft: #eceefb; }
+.gate-note { margin: 2px 0 0; font-size: 11.5px; color: #3a3d8f; }
+.approval-gate { margin-top: 4px; }
+.output-head { display: flex; flex-direction: column; gap: 10px; }
+.stepper-item.st-recorded .stepper-dot { background: var(--recorded); border-color: var(--recorded); color: #fff; }
+.stepper-item.st-recorded { color: var(--recorded); font-weight: 700; }
+.output-status { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.recorded-stamp {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 6px;
+  background: var(--recorded-soft); border: 1px solid #c9cdf3; border-left: 5px solid var(--recorded);
+}
+.recorded-icon {
+  width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--recorded); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.recorded-title { font-size: 14.5px; font-weight: 700; color: var(--recorded); }
+.recorded-sub { font-size: 11.5px; color: #4b5060; margin-top: 2px; }
+.recorded-inline { display: inline-flex; align-items: center; gap: 6px; color: var(--recorded); font-weight: 700; font-size: 12px; }
+.output-note {
+  display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-radius: 6px; font-size: 12px;
+  background: #f5f8ff; border: 1px solid #d3def8; color: #24275e;
+}
+.output-note svg { flex: none; margin-top: 1px; color: #3a3d8f; }
+.output-note .dim { margin-top: 3px; }
+.flag-overwrite { background: #e9ebfb; color: var(--recorded); border: 1px solid #c9cdf3; margin-left: 4px; }
+.floorplan .slot.overwritten .slot-rect { stroke: var(--recorded); stroke-width: 0.55; stroke-dasharray: 1 0.5; }
+.floorplan .slot.overwritten .slot-sub { fill: var(--recorded); font-weight: 700; }
+.lg-overwritten { background: #a6dcb0; border: 1.5px dashed var(--recorded) !important; }
+.table-wrap.flush { border-top: 0; }
+@media (max-width: 1100px) { .output-status { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Rules view (Sprint 5) ---------- */
+.rules-list { list-style: none; margin: 10px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rule-item { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; background: #fff; }
+.rule-num {
+  width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--primary); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12.5px;
+}
+.rule-content { flex: 1; min-width: 0; }
+.rule-content p { margin: 4px 0 0; font-size: 12.5px; }
+.rule-name { font-weight: 700; font-size: 13.5px; color: #24275e; display: flex; align-items: center; gap: 8px; }
+.rule-name .flag { margin: 0; }
+.rule-points { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.rules-zones { margin-top: 12px; }
+.rules-foot { margin-top: 6px; }
+.flush-section .table-wrap { border-top: 0; }
