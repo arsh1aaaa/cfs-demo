@@ -4,7 +4,17 @@
 
 ## Status
 
-Revised after the Sprint 3 review (brief v3). The original plan was "select a container, then describe an issue", answered by keyword matching. That was too many clicks, started from containers when people notice slots on the floor, and didn't look like AI. This version replaces it with a plan-level flow that visibly shows the AI doing something.
+**Built, awaiting review.** Revised after the Sprint 3 review (brief v3). The original plan was "select a container, then describe an issue", answered by keyword matching. That was too many clicks, started from containers when people notice slots on the floor, and didn't look like AI. This version replaces it with a plan-level flow that visibly shows the AI doing something.
+
+### Implementation notes (decisions made while building; flag any you disagree with)
+- **Where it lives:** parsing is in `src/ai/understand.js` and responses in `src/ai/respond.js` (both pure, no React). The panel is `src/components/plan/AskAIPanel.jsx`, full width under the map. The map draws the overlay (`aiOverlay` prop on `FloorPlanMap`).
+- **Reported slots during review** (new `REPORT_SLOTS` action) are written to the step 2 corrections log with the reviewer's message as the note, but don't discard the plan. A container planned in a reported slot is flagged "Slot reported unavailable", loses any approval, can't be approved until moved, and is listed under Needs attention.
+- **Area reports** block only the area's open (free or partly available) slots. Slots already occupied stay occupied.
+- **Slot chip:** it reads "2TR3-03 is actually occupied" when the plan has a container there. If not (for example after the step 2 demo correction makes 2TR3-03 partly available), the chip names another 2TR3 slot that holds a container, so the rehearsed prompt always has something to move.
+- **Other phrasing understood:** "move 11 to CB2" (preferred area), "put DEMU1000011 in 2TR2-01" (named slot, explained if not allowed), "53 not in CB" (ruled-out zone), and "DEMU1000027's slot is wet" (the slot that container is in).
+- **Dismiss** leaves a recorded correction in place: it's a fact the reviewer reported. Undo it in step 2.
+- **Conversation** is kept when leaving and returning to the Plan view, and cleared when a plan is regenerated or space is edited.
+- **Stale cards:** if the plan changes after a suggestion (the container moved, or the slot was taken or blocked), Accept is disabled with the reason.
 
 ## Goal
 

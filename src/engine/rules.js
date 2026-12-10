@@ -76,7 +76,7 @@ export function eligibleSlotsFor(profile, slots, taken = {}) {
 }
 
 // Distance (metres) from a slot's centre to the dock line on the north wall.
-// Used for "closer to the dock" suggestions in a later sprint.
+// Used for "closer to the dock" suggestions by the Ask AI flow (src/ai/respond.js).
 export function distanceToDock(slot, dock) {
   const cx = slot.x + slot.w / 2;
   const cy = slot.y + slot.h / 2;
@@ -197,12 +197,12 @@ export function generatePlan(containers, slots) {
 
 // Same shape as an engine reason, so the UI shows it the same way. The slot was already checked
 // with slotEligibility(); the tie-breaker is skipped because a person made the choice.
-// `by`: { short, text } describes who chose it, e.g. { short: 'Manual', text: 'Manually reassigned by reviewer' }.
+// `by`: { short, text, tieText? } describes who chose it, e.g. { short: 'Manual', text: 'Manually reassigned by reviewer' }.
 export function chosenSlotReason(profile, slot, by, previousSlotId) {
   const trace = [
     `Zone eligibility: ${profile.label} cargo → ${orList(profile.zones)}; ${slot.zone} is allowed.`,
     `Container fits slot: ${profile.cbm} of ${slot.availableCbm} CBM available, no import/export clash.`,
-    `Tie-breaker: not applied. The slot was chosen by the reviewer.`,
+    by.tieText ?? `Tie-breaker: not applied. The slot was chosen by the reviewer.`,
   ];
   if (previousSlotId) trace.push(`Previously proposed: ${previousSlotId}.`);
   return { short: by.short, text: by.text, trace };

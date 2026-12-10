@@ -1,7 +1,7 @@
 import { ZONE_TYPES } from '../../data/layout.js';
 import { statusLabel } from '../../data/derive.js';
 import { TIEBREAKER_NOTE } from '../../engine/rules.js';
-import { IconWarn, IconCheck } from '../Icons.jsx';
+import { IconWarn, IconCheck, IconSpark } from '../Icons.jsx';
 
 // Right-hand panel of the Plan view: slot details, or the Reviewer panel for a container
 // (details + Approve / Manual reassign).
@@ -77,10 +77,23 @@ export default function DetailPanel({
             <ReassignPicker container={c} assignment={a} reassign={reassign} pick={pick} eligible={eligible} handlers={handlers} />
           ) : (
             <>
-              {a && a.status === 'proposed' && (
-                <button className="btn btn-primary btn-block" onClick={() => handlers.onApprove(c.id)}>
-                  <IconCheck size={14} /> Approve
-                </button>
+              {a && a.status === 'proposed' && !a.slotIssue && (
+                <div className="approve-row">
+                  <button className="btn btn-primary" onClick={() => handlers.onApprove(c.id)}>
+                    <IconCheck size={14} /> Approve
+                  </button>
+                  {handlers.nextToReview(c.id) && (
+                    <button className="btn btn-primary" onClick={() => handlers.onApproveNext(c.id)} title="Approve, then open the next container that needs review">
+                      Approve &amp; next →
+                    </button>
+                  )}
+                </div>
+              )}
+              {a?.slotIssue && (
+                <div className="callout callout-warn">
+                  <IconWarn size={16} />
+                  <div><strong>Slot reported unavailable.</strong> {a.slotIssue}. Move it before approving: accept the AI suggestion or use manual reassign.</div>
+                </div>
               )}
               {a && a.status === 'approved' && (
                 <div className="approved-row">
@@ -89,6 +102,9 @@ export default function DetailPanel({
                 </div>
               )}
               <button className="btn btn-block" onClick={() => handlers.onStartReassign(c.id)}>Manual reassign</button>
+              <button className="btn btn-block btn-ai" onClick={() => handlers.onAskAI(c.id)}>
+                <IconSpark size={13} /> Ask AI about this container
+              </button>
               {!a && <p className="muted-note">Not placed. Use manual reassign to choose a slot.</p>}
             </>
           )}

@@ -182,7 +182,7 @@ Earlier notes, now secondary: light pastel rounded cards; an orange accent for t
 
 9. Status
 
-Sprints 1 to 3 are built and reviewed. This v3 brief records the Sprint 3 review decisions about the AI flow, which is the scope of Sprint 4. See the Sprints/ folder for the sprint-by-sprint plan.
+Sprints 1 to 3 are built and reviewed. This v3 brief records the Sprint 3 review decisions about the AI flow, which is the scope of Sprint 4. Sprint 4 is built and awaiting review; the decisions made while building it are listed in Sprints/04-ai-reallocation.md. See the Sprints/ folder for the sprint-by-sprint plan.
 
 10. Production context — Oracle APEX
 

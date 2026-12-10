@@ -42,6 +42,7 @@ export default function AssignmentTable({ containers, plan, selectedId, onSelect
                 <td className="num">{p.cbm.toFixed(1)}</td>
                 <td className="nowrap">
                   {a ? (a.status === 'approved' ? <span className="status-pill done">Approved</span> : <span className="status-pill proposed">Proposed</span>) : <span className="status-pill pending">Not placed</span>}
+                  {a?.slotIssue && <span className="flag flag-warn" title={a.slotIssue} style={{ marginLeft: 4 }}>Slot reported unavailable</span>}
                 </td>
                 {a ? (
                   <>

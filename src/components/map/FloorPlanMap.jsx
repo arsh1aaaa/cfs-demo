@@ -78,8 +78,10 @@ function SlotLabel({ s, lines }) {
 
 export default function FloorPlanMap({
   building, areas, slots, dock, selectedId, onSlotClick, interactive = true,
-  planBySlot, renderSlotExtra, pick,
+  planBySlot, renderSlotExtra, pick, aiOverlay,
 }) {
+  const slotById = Object.fromEntries(slots.map((s) => [s.id, s]));
+  const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
   const vb = `${-PAD.left} ${-PAD.top} ${building.width + PAD.left + PAD.right} ${building.height + PAD.top + PAD.bottom}`;
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -92,6 +94,9 @@ export default function FloorPlanMap({
           <pattern id="hatch" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="1.2" stroke="#c9ccd6" strokeWidth="0.35" />
           </pattern>
+          <marker id="ai-arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" className="ai-arrowhead" />
+          </marker>
         </defs>
 
         {/* Truck-bay apron (north strip) */}
@@ -151,7 +156,7 @@ export default function FloorPlanMap({
             ? [
                 { t: s.id, max: 1.1, bold: true },
                 { t: plan.containerId.replace(/^DEMU/, ''), max: 1.05, bold: true, cls: 'slot-cont' },
-                { t: plan.status === 'approved' ? '✓ Approved' : plan.reason.short, max: 0.9, cls: 'slot-sub' },
+                { t: plan.status === 'approved' ? '✓ Approved' : plan.slotIssue ? 'Slot unavailable' : plan.reason.short, max: 0.9, cls: 'slot-sub' },
               ]
             : [
                 { t: s.id, max: 1.15, bold: true },
@@ -160,12 +165,13 @@ export default function FloorPlanMap({
           return (
             <g
               key={s.id}
-              className={`slot st-${plan ? plan.status : s.status} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
+              className={`slot st-${plan ? plan.status : s.status} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${plan?.slotIssue ? 'slot-issue' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
               onClick={interactive && onSlotClick ? () => onSlotClick(s.id) : undefined}
             >
               <title>
                 {`${s.id} · ${ZONE_TYPES[s.zone].label}\n${statusLabel(s)}\nMax ${s.maxCbm} CBM · ≈ ${s.approxM2} m²`}
                 {plan ? `\n${plan.status === 'approved' ? 'Approved' : 'Proposed'}: ${plan.containerId}\n${plan.reason.text}` : ''}
+                {plan?.slotIssue ? `\nSlot reported unavailable: ${plan.slotIssue}` : ''}
                 {pk?.kind === 'no' ? `\nCannot move here: ${pk.why}` : ''}
                 {pk?.kind === 'cur' ? '\nCurrent slot' : ''}
                 {pk?.kind === 'ok' && pk.conflict ? `\nEligible, but would displace ${pk.conflict}` : ''}
@@ -188,6 +194,54 @@ export default function FloorPlanMap({
           <rect key={`o${a.id}`} x={a.x} y={a.y} width={a.w} height={a.h} className={`area-outline ${a.openQuestion ? 'open-q' : ''}`} />
         ))}
 
+        {/* AI suggestion overlay (Plan view, Ask AI): problem slots, alternatives, the suggested
+            slot, and a dashed arrow from the container's current slot to the suggestion. */}
+        {aiOverlay && (
+          <g className="ai-overlay">
+            {aiOverlay.problems.filter((id) => slotById[id]).map((id) => {
+              const s = slotById[id];
+              return (
+                <g key={`p${id}`}>
+                  <rect x={s.x + 0.25} y={s.y + 0.25} width={s.w - 0.5} height={s.h - 0.5} className="ai-problem" />
+                  <text x={s.x + s.w - 0.5} y={s.y + 1.9} textAnchor="end" fontSize={1.5} className="ai-problem-mark">✕</text>
+                </g>
+              );
+            })}
+            {aiOverlay.alts.filter((id) => slotById[id]).map((id) => {
+              const s = slotById[id];
+              return <rect key={`a${id}`} x={s.x + 0.3} y={s.y + 0.3} width={s.w - 0.6} height={s.h - 0.6} className="ai-alt" />;
+            })}
+            {aiOverlay.to && slotById[aiOverlay.to] && (() => {
+              const t = slotById[aiOverlay.to];
+              const f = aiOverlay.from ? slotById[aiOverlay.from] : null;
+              const b = centre(t);
+              let arrow = null;
+              if (f) {
+                const a = centre(f);
+                const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+                const trim = Math.min(2.2, len / 3); // stop short of the target's centre label
+                arrow = (
+                  <line
+                    x1={a.x} y1={a.y}
+                    x2={b.x - ((b.x - a.x) / len) * trim} y2={b.y - ((b.y - a.y) / len) * trim}
+                    className="ai-arrow" markerEnd="url(#ai-arrowhead)"
+                  />
+                );
+              }
+              return (
+                <>
+                  <rect x={t.x + 0.3} y={t.y + 0.3} width={t.w - 0.6} height={t.h - 0.6} className="ai-target" />
+                  {arrow}
+                  <g className="ai-tag">
+                    <rect x={t.x + t.w - 4} y={t.y + t.h - 2.6} width={3.4} height={2} rx={1} />
+                    <text x={t.x + t.w - 2.3} y={t.y + t.h - 1.15} textAnchor="middle" fontSize={1.2} fontWeight="700">AI</text>
+                  </g>
+                </>
+              );
+            })()}
+          </g>
+        )}
+
         {/* Compass */}
         <text x={building.width + 0.5} y={-0.8} fontSize={1.4} textAnchor="end" className="compass">N ↑</text>
       </svg>
@@ -202,6 +256,8 @@ export default function FloorPlanMap({
         <span><i className="lg lg-corrected" /> User-corrected</span>
         <span><i className="lg lg-fixed" /> Not allocatable</span>
         {planMode && <span><i className="lg-warn">⚠</i> Mapping unconfirmed</span>}
+        {aiOverlay && <span><i className="lg lg-ai" /> AI suggestion</span>}
+        {aiOverlay && aiOverlay.problems.length > 0 && <span><i className="lg lg-ai-problem" /> Reported problem</span>}
         <span className="legend-zones">
           CB Cargo Bay · 2TR 2 Tier Rack · ODD Odd Size · LL Long Length · LC Local Cargo
         </span>

@@ -26,4 +26,6 @@ export const IconUser = make(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4
 export const IconLock = make(<><rect x="5" y="11" width="14" height="10" rx="1" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);
 export const IconCheck = make(<path d="M5 12l5 5 9-10" />);
 export const IconArrowDown = make(<path d="M12 4v16M6 14l6 6 6-6" />);
-export const IconWarn = make(<><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></>);
+export const IconSpark = make(<><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></>);
+export const IconSend = make(<><path d="M4 12l16-8-6 16-2.5-6.5z" /><path d="M11.5 13.5L20 4" /></>);
+export const IconWarn =make(<><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18v.5" /></>);
