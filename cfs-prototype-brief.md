@@ -15,6 +15,8 @@ Revision log
   - One message may affect several containers, but only those in the slots or areas it names, and each suggested move is accepted separately. This is still not whole-plan replanning (§2, §5, §6).
   - The AI flow is a visible, simulated demonstration: what the AI understood, what it checked, what it suggests, shown on the map. The rules engine validates every suggestion (§5).
   - Approval stays individual, with an "Approve & next" step so the reviewer doesn't have to re-select each container (§2).
+- v4 (2026-12-10, after reviewing the finished build):
+  - A container that no slot can take can be put on "Hold: no space" with a reason, so the rest of the plan can still be approved and recorded. Previously one such container blocked the whole plan (§2, §3).
 
 1. Purpose
 
@@ -59,7 +61,12 @@ The reviewer can:
   - A problem reported this way ("this slot is actually occupied", "forklift is down at 2TR3") is also recorded as a slot correction, using the same mechanism and the same log as step 2, with the reason "Reported during review". Problems known beforehand are caught in step 2.
 - Manually reassign: pick the container, pick a different eligible slot, and get a conflict flag if the move would displace another container.
 
-Once every container is individually approved, the plan moves to an "approved" state. It is framed generically as "recorded in cFMS", not "written to the export load plan". Show a short explanatory note alongside it: for export cargo this surfaces on the export load plan; for import/unstuffing cargo it would surface on the corresponding receiving/unstuffing record.
+Hold: no space. When a container has no free slot the rules allow (not placed, or sitting in a slot reported unavailable), the reviewer can put it on hold with a required reason. A hold is a deliberate decision, not an approval:
+- It is offered only while no free eligible slot exists. If one appears later, the hold no longer counts and the container must be placed.
+- It can be released before the plan is recorded.
+- Holding does not move or displace any other container.
+
+Once every container is either individually approved or on hold, the plan moves to an "approved" state. It is framed generically as "recorded in cFMS", not "written to the export load plan". Show a short explanatory note alongside it: for export cargo this surfaces on the export load plan; for import/unstuffing cargo it would surface on the corresponding receiving/unstuffing record.
 
 This nuance came out of evaluating a competing proposal. Export load plans only exist for outbound shipments, so "export load plan" can't be the universal end-state once import cargo is anywhere in the picture, even conceptually.
 
@@ -85,6 +92,7 @@ Plan / location map. The floor-plan map showing the proposed plan, with each slo
 
 Reviewer panel. Per-container actions:
 - Approve, and Approve & next
+- Hold: no space (only when no free slot can take the container), and Release hold
 - Manual reassign (with slot-eligibility checking and a displacement warning)
 - Ask AI about this container (shortcut into the plan-level AI flow)
 
@@ -95,7 +103,7 @@ Rules view. A static read-only list:
 2. Container fits slot — each container takes one slot that can hold its cargo (by CBM); import and export cargo never share a slot.
 3. Tie-breaker between suitable slots — placeholder, "to be defined with users".
 
-Approved / output view. Shows the plan once every container is approved, framed as "recorded in cFMS" with the export-load-plan / receiving-unstuffing note from §2. A visible "overwrite manually" control stays available per container.
+Approved / output view. Shows the plan once every container is approved or on hold. Held containers are listed as "Not placed" with the reason, and are not recorded as a location. It is framed as "recorded in cFMS" with the export-load-plan / receiving-unstuffing note from §2. A visible "overwrite manually" control stays available per container.
 
 4. Dummy data (illustrative, not real)
 
@@ -182,7 +190,7 @@ Earlier notes, now secondary: light pastel rounded cards; an orange accent for t
 
 9. Status
 
-Sprints 1 to 3 are built and reviewed. This v3 brief records the Sprint 3 review decisions about the AI flow, which is the scope of Sprint 4. Sprints 4 and 5 are built and awaiting review; the decisions made while building them are listed in their sprint files (Sprint 5 resolves the §8 colour note: the recorded end state is navy, not orange). README.md is the handoff: how to run it and the end-to-end demo script. See the Sprints/ folder for the sprint-by-sprint plan.
+Sprints 1 to 3 are built and reviewed. This v3 brief records the Sprint 3 review decisions about the AI flow, which is the scope of Sprint 4. Sprints 4 and 5 are built and awaiting review, and the v4 Hold option is added (recorded in Sprints/05); the decisions made while building them are listed in their sprint files (Sprint 5 resolves the §8 colour note: the recorded end state is navy, not orange). README.md is the handoff: how to run it and the end-to-end demo script. See the Sprints/ folder for the sprint-by-sprint plan.
 
 10. Production context — Oracle APEX
 

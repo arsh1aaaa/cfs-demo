@@ -319,7 +319,11 @@ function SuggestionCard({ card, st, understood, problem, focused, onFocus, actio
           <>
             <p className="ai-text">{card.none}</p>
             <div className="ai-actions" onClick={(e) => e.stopPropagation()}>
-              <button className="btn btn-primary" onClick={() => actions.manual(card)}>Do it manually</button>
+              {card.noSpace ? (
+                <button className="btn btn-primary" onClick={() => actions.open(card)}>Open in Reviewer</button>
+              ) : (
+                <button className="btn btn-primary" onClick={() => actions.manual(card)}>Do it manually</button>
+              )}
               <button className="btn" onClick={() => actions.refine(card)}>Refine</button>
               <button className="btn" onClick={() => actions.dismiss(card)}>Dismiss</button>
             </div>

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useReducer } from 'react';
 import { AREAS, SLOTS, DOCK, BUILDING } from '../data/layout.js';
 import { CONTAINERS } from '../data/shipments.js';
 import { effectiveSlots } from '../data/derive.js';
-import { generatePlan, containerProfile, slotEligibility, chosenSlotReason } from '../engine/rules.js';
+import { generatePlan, containerProfile, slotEligibility, chosenSlotReason, freeSlotsFor } from '../engine/rules.js';
 
 // In-memory only: reloading the page resets the demo.
 //
@@ -33,14 +33,33 @@ const initialState = {
 const emptyAi = { entries: [], cards: {} };
 
 // What stands between the plan and the Approved state. The plan is Approved only when every
-// container has a slot (none unallocated, none in a slot reported unavailable) and each one has
-// been individually approved.
+// container is either individually approved or validly on "Hold: no space", and none is in a slot
+// reported unavailable. A hold counts only while no free slot can take the container.
 export function planApprovalBlockers(plan, containers) {
   const byContainer = Object.fromEntries(plan.assignments.map((a) => [a.containerId, a]));
-  const unplaced = containers.filter((c) => !byContainer[c.id]).map((c) => c.id);
+  const entry = Object.fromEntries(plan.unallocated.map((u) => [u.containerId, u]));
+  const noSpace = (c) => freeSlotsFor(containerProfile(c), plan).length === 0;
+  const unplaced = [];
+  const held = [];
+  const holdable = []; // blocking, but could be put on hold
+  for (const c of containers) {
+    const a = byContainer[c.id];
+    if (a && !a.slotIssue) continue;
+    const full = noSpace(c);
+    if (!a && entry[c.id]?.held && full) { held.push(c.id); continue; }
+    if (!a) unplaced.push(c.id);
+    if (full) holdable.push(c.id);
+  }
   const slotIssues = plan.assignments.filter((a) => a.slotIssue).map((a) => a.containerId);
   const toApprove = plan.assignments.filter((a) => a.status !== 'approved' && !a.slotIssue).map((a) => a.containerId);
-  return { unplaced, slotIssues, toApprove, ready: !unplaced.length && !slotIssues.length && !toApprove.length };
+  const ready =
+    !unplaced.length && !slotIssues.length && !toApprove.length && plan.assignments.length > 0;
+  return { unplaced, held, holdable, slotIssues, toApprove, ready };
+}
+
+// Approving the last open container, or holding it, moves the plan to Approved ("recorded in cFMS").
+function recordIfReady(plan, containers) {
+  return planApprovalBlockers(plan, containers).ready ? { ...plan, recordedAt: new Date().toISOString() } : plan;
 }
 
 function reducer(state, action) {
@@ -112,11 +131,42 @@ function reducer(state, action) {
         a.containerId === action.containerId && !(status === 'approved' && a.slotIssue) ? { ...a, status } : a
       );
       const plan = { ...state.plan, assignments };
-      // Approving the last container moves the plan to Approved, framed as "recorded in cFMS".
-      if (status === 'approved' && planApprovalBlockers(plan, state.data.containers).ready) {
-        plan.recordedAt = new Date().toISOString();
-      }
-      return { ...state, plan };
+      return { ...state, plan: status === 'approved' ? recordIfReady(plan, state.data.containers) : plan };
+    }
+
+    case 'HOLD': {
+      // "Hold: no space": only when no free slot can take the container. A container sitting in a
+      // slot reported unavailable is taken out of it. Nothing else moves.
+      const { plan } = state;
+      if (!plan || plan.recordedAt || !action.reason) return state;
+      const { containerId, reason, note } = action;
+      const container = state.data.containers.find((c) => c.id === containerId);
+      const a = plan.assignments.find((x) => x.containerId === containerId);
+      if (!container || (a && !a.slotIssue)) return state;
+      if (freeSlotsFor(containerProfile(container), plan).length) return state;
+      const previous = plan.unallocated.find((u) => u.containerId === containerId);
+      const entry = {
+        containerId,
+        reason: a ? `${a.slotIssue}.` : previous?.reason ?? 'No free eligible slot.',
+        held: { reason, note: note || '', at: new Date().toISOString() },
+      };
+      const next = {
+        ...plan,
+        assignments: plan.assignments.filter((x) => x.containerId !== containerId),
+        unallocated: plan.unallocated.filter((u) => u.containerId !== containerId).concat(entry),
+      };
+      return { ...state, plan: recordIfReady(next, state.data.containers) };
+    }
+
+    case 'UNHOLD': {
+      const { plan } = state;
+      if (!plan || plan.recordedAt) return state;
+      const unallocated = plan.unallocated.map((u) => {
+        if (u.containerId !== action.containerId) return u;
+        const { held, ...rest } = u;
+        return rest;
+      });
+      return { ...state, plan: { ...plan, unallocated } };
     }
 
     case 'OVERWRITE': {

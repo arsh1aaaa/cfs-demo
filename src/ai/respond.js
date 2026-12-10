@@ -111,9 +111,12 @@ function suggestFor({ profile, fromSlot, slots, holder, mode, exclude, reserved,
     none =
       mode === 'dock' && fromSlot && afterReserve.length
         ? `Nothing free and eligible is closer to the dock than ${fromSlot.id} (${fromDist} m). It's already as close as the rules allow.`
-        : `No free eligible slot is left for ${profile.id}. I won't displace another container, so use manual reassign, or correct the space in step 2.`;
+        : excludedCount
+          ? `Nothing is left for ${profile.id} after the slots left out above. Refine again with fewer limits, or use manual reassign.`
+          : `No free eligible slot is left for ${profile.id}, and I won't displace another container. Put it on hold (“Hold: no space”) in the Reviewer panel, or correct the space in step 2 if a reading is wrong.`;
   }
-  return { options, checked, none };
+  const noSpace = !options.length && !free.length;
+  return { options, checked, none, noSpace };
 }
 
 // ---------- The response ----------
@@ -283,6 +286,7 @@ export function respond(message, ctx) {
       checked: s.checked,
       options: s.options,
       none: s.none,
+      noSpace: s.noSpace,
       why,
     };
   });

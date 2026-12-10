@@ -37,8 +37,10 @@ export default function OutputView() {
   const forDay = new Date(recorded);
   forDay.setDate(forDay.getDate() + 1);
   const overwritten = plan.assignments.filter((a) => a.overwritten);
+  const heldById = Object.fromEntries(plan.unallocated.filter((u) => u.held).map((u) => [u.containerId, u]));
+  const heldCount = Object.keys(heldById).length;
   const counts = { export: 0, import: 0 };
-  data.containers.forEach((c) => { counts[c.direction] += 1; });
+  data.containers.forEach((c) => { if (byContainer[c.id]) counts[c.direction] += 1; });
 
   const select = (id) => { setReassign(null); setSelId(id); };
   const startOverwrite = (id) => { setSelId(id); setReassign({ containerId: id, pending: null, msg: null }); };
@@ -65,6 +67,7 @@ export default function OutputView() {
 
   const sel = selId ? containerById[selId] : null;
   const selA = selId ? byContainer[selId] : null;
+  const selHold = selId ? heldById[selId] : null;
 
   return (
     <div className="page">
@@ -94,7 +97,8 @@ export default function OutputView() {
             <div>
               <div className="recorded-title">Approved · Recorded in cFMS</div>
               <div className="recorded-sub">
-                All {data.containers.length} containers approved individually by the reviewer · recorded {fmtDate(recorded)}, {fmtTime(recorded)}
+                {heldCount ? `${plan.assignments.length} containers` : `All ${data.containers.length} containers`} approved individually by the reviewer
+                {heldCount > 0 && ` · ${heldCount} on hold, not placed`} · recorded {fmtDate(recorded)}, {fmtTime(recorded)}
                 {overwritten.length > 0 && ` · ${overwritten.length} manually overwritten since`}
               </div>
             </div>
@@ -104,7 +108,7 @@ export default function OutputView() {
             <div>
               <strong>Where this shows up.</strong> For export cargo this surfaces on the export load plan; for
               import/unstuffing cargo it would surface on the corresponding receiving/unstuffing record.
-              <div className="dim">This plan: {counts.export} export → export load plan · {counts.import} import → receiving / unstuffing record.</div>
+              <div className="dim">This plan: {counts.export} export → export load plan · {counts.import} import → receiving / unstuffing record.{heldCount > 0 && ` ${heldCount} on hold has no recorded location.`}</div>
             </div>
           </div>
         </div>
@@ -141,6 +145,16 @@ export default function OutputView() {
                   Select a container on the map or in the table to see its recorded location. Use
                   “Overwrite manually” if the floor needs it to go somewhere else.
                 </p>
+              ) : selHold ? (
+                <>
+                  <dl className="kv">
+                    <dt>Status</dt><dd><span className="status-pill pending">Not placed · on hold</span></dd>
+                    <dt>Direction</dt><dd><span className={`dir dir-${sel.direction}`}>{sel.direction}</span></dd>
+                    <dt>Total</dt><dd>{profileById[sel.id].cbm.toFixed(1)} CBM · {profileById[sel.id].label}</dd>
+                    <dt>Held for</dt><dd>{selHold.held.reason}{selHold.held.note ? ` · “${selHold.held.note}”` : ''}</dd>
+                  </dl>
+                  <p className="muted-note">{selHold.reason}</p>
+                </>
               ) : (
                 <>
                   <dl className="kv">
@@ -199,6 +213,21 @@ export default function OutputView() {
               <tbody>
                 {data.containers.map((c) => {
                   const a = byContainer[c.id];
+                  if (!a) {
+                    const h = heldById[c.id].held;
+                    return (
+                      <tr key={c.id} className={`row-click row-warn ${selId === c.id ? 'row-selected' : ''}`} onClick={() => select(c.id)}>
+                        <td className="nowrap"><strong>{c.id}</strong>{c.isLCL && <span className="flag flag-lcl">LCL</span>}</td>
+                        <td className="dim">–</td>
+                        <td className="dim">–</td>
+                        <td><span className={`dir dir-${c.direction}`}>{c.direction}</span></td>
+                        <td className="dim">Not recorded</td>
+                        <td className="num">{profileById[c.id].cbm.toFixed(1)}</td>
+                        <td><span className="status-pill pending">Not placed · on hold</span> <span className="dim">{h.reason}</span></td>
+                        <td />
+                      </tr>
+                    );
+                  }
                   return (
                     <tr key={c.id} className={`row-click ${selId === c.id ? 'row-selected' : ''}`} onClick={() => select(c.id)}>
                       <td className="nowrap"><strong>{c.id}</strong>{c.isLCL && <span className="flag flag-lcl">LCL</span>}</td>

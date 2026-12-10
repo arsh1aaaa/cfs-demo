@@ -17,7 +17,7 @@ Open http://localhost:5173. Everything is kept in memory, so refreshing the page
 
 1. **Retrieve data.** Click *Retrieve data*. The summary flags one booking with an unconfirmed outgoing-container mapping. Tick it, then *Confirm data*.
 2. **Verify space.** Click *Verify space*. On the map, click **CB1-01** (the system says occupied), choose *Actually free*, reason *Cargo already collected*, then *Apply correction*. This frees the only slot big enough for DEMU1000069. Then *Confirm space is correct*.
-   - To show the approval gate instead, skip the correction. DEMU1000069 then has no slot, and the plan can't reach Approved; the Plan view says why.
+   - To show the no-space case instead, skip the correction. DEMU1000069 then has no slot. Select it on the Plan view, use *Hold: no space* with a reason, and the other six can be approved and recorded.
 3. **Generate.** Click *Generate plan*, then *Open plan*. Each slot shows its container and the rule that placed it. The tie-breaker is labelled as a placeholder.
 4. **Review.**
    - Select a container to see *Why here*. Use *Approve & next* to step through.

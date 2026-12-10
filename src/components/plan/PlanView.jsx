@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAppState } from '../../state/AppState.jsx';
-import { containerProfile } from '../../engine/rules.js';
+import { containerProfile, freeSlotsFor } from '../../engine/rules.js';
 import { planApprovalBlockers } from '../../state/AppState.jsx';
 import usePick from './usePick.js';
 import { SectionBar } from '../Shell.jsx';
@@ -40,10 +40,16 @@ export default function PlanView() {
   const placed = plan.assignments.length;
   const approved = plan.assignments.filter((a) => a.status === 'approved').length;
   const flagged = plan.assignments.filter((a) => a.slotIssue);
-  const needAttention = plan.unallocated.length + flagged.length;
   const corrections = plan.slots.filter((s) => s.corrected).length;
   const aiOverlay = reassign ? null : overlayFor(state.ai, aiFocus, plan, data.containers);
   const blockers = planApprovalBlockers(plan, data.containers);
+  const heldIds = new Set(blockers.held);
+  const open = plan.unallocated.filter((u) => !heldIds.has(u.containerId));
+  const needAttention = open.length + flagged.length;
+  const noSpace = (id) => freeSlotsFor(profileById[id], plan).length === 0;
+  const toPlace = [...blockers.unplaced, ...blockers.slotIssues.filter((id) => !blockers.unplaced.includes(id))]
+    .filter((id) => !blockers.holdable.includes(id));
+  const listOf = (ids) => ids.join(', ');
 
   // "Approve & next": the next container after this one (in list order, wrapping) that still
   // needs the reviewer: proposed, in a slot reported unavailable, or not placed.
@@ -53,6 +59,7 @@ export default function PlanView() {
     for (let k = 1; k < ids.length; k++) {
       const cid = ids[(start + k) % ids.length];
       const a = assignmentByContainer[cid];
+      if (heldIds.has(cid)) continue;
       if (!a || a.status === 'proposed') return cid;
     }
     return null;
@@ -89,6 +96,13 @@ export default function PlanView() {
       document.getElementById('ask-ai')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       setTimeout(() => aiInputRef.current?.focus({ preventScroll: true }), 50);
     },
+    onHold: (id, reason, note) => dispatch({ type: 'HOLD', containerId: id, reason, note }),
+    onUnhold: (id) => dispatch({ type: 'UNHOLD', containerId: id }),
+    // Would holding this container leave nothing else open (and so record the plan)?
+    holdRecords: (id) =>
+      !blockers.toApprove.length &&
+      [...blockers.unplaced, ...blockers.slotIssues].every((x) => x === id) &&
+      plan.assignments.some((a) => a.containerId !== id),
     onUnapprove: (id) => dispatch({ type: 'UNAPPROVE', containerId: id }),
     onStartReassign: (id) => setReassign({ containerId: id, pending: null, msg: null }),
     onCancelReassign: () => setReassign(null),
@@ -163,11 +177,11 @@ export default function PlanView() {
       <div className="panel plan-head">
         <div className="plan-head-row">
           <p className="summary-line">
-            {total} containers: {placed} placed{flagged.length > 0 ? ` (${flagged.length} in a slot reported unavailable)` : ''}
+            {total} containers: {placed} placed{flagged.length > 0 ? ` (${flagged.length} in a slot reported unavailable)` : ''}{heldIds.size > 0 ? `, ${heldIds.size} on hold` : ''}
             {needAttention > 0 ? `, ${needAttention} need${needAttention === 1 ? 's' : ''} attention` : ', none need attention'}.
           </p>
           <div className="progress" title="Containers individually approved by the reviewer">
-            <span className="progress-text"><strong>{approved} of {total}</strong> containers approved</span>
+            <span className="progress-text"><strong>{approved} of {total}</strong> containers approved{heldIds.size > 0 ? ` · ${heldIds.size} on hold` : ''}</span>
             <span className="progress-bar"><span className="progress-fill" style={{ width: `${(approved / total) * 100}%` }} /></span>
           </div>
         </div>
@@ -181,22 +195,23 @@ export default function PlanView() {
             <IconWarn size={16} />
             <div>
               <strong>The plan can't reach Approved yet.</strong>{' '}
-              {blockers.unplaced.length > 0 && (
+              {blockers.holdable.length > 0 && (
                 <>
-                  {blockers.unplaced.join(', ')} {blockers.unplaced.length === 1 ? 'has' : 'have'} no slot, and every container needs one
-                  before the plan can be recorded. Place {blockers.unplaced.length === 1 ? 'it' : 'them'} with manual reassign or Ask AI, or correct the space in step 2 if a slot is wrong.{' '}
+                  No free slot can take {listOf(blockers.holdable)}. Select {blockers.holdable.length === 1 ? 'it' : 'each one'} and
+                  use “Hold: no space”, or correct the space in step 2 if a reading is wrong.{' '}
                 </>
               )}
-              {blockers.slotIssues.length > 0 && (
+              {toPlace.length > 0 && (
                 <>
-                  {blockers.slotIssues.join(', ')} {blockers.slotIssues.length === 1 ? 'is' : 'are'} in a slot reported unavailable and must be moved first.
+                  {listOf(toPlace)} {toPlace.length === 1 ? 'needs' : 'need'} a slot: use manual reassign or Ask AI.
                 </>
               )}
             </div>
           </div>
         ) : (
           <p className="gate-note">
-            The plan is approved, and recorded in cFMS, once all {total} containers are individually approved
+            The plan is approved, and recorded in cFMS, once every container is individually approved
+            {heldIds.size ? ' or on hold' : ''}
             {blockers.toApprove.length ? ` (${blockers.toApprove.length} to go)` : ''}.
           </p>
         )}
@@ -238,6 +253,7 @@ export default function PlanView() {
             pick={pick}
             eligible={eligible}
             handlers={handlers}
+            noSpace={sel?.kind === 'container' ? noSpace(sel.id) : false}
           />
         </div>
 
@@ -264,11 +280,14 @@ export default function PlanView() {
                   >
                     <strong>{a.containerId}</strong>
                     <span className="dim"> · {p.direction} · {p.cbm.toFixed(1)} CBM · in {a.slotId}</span>
-                    <div>Slot reported unavailable: {a.slotIssue}. Move it with the AI suggestion or manual reassign.</div>
+                    <div>
+                      Slot reported unavailable: {a.slotIssue}.{' '}
+                      {noSpace(a.containerId) ? 'No free slot can take it: put it on hold.' : 'Move it with the AI suggestion or manual reassign.'}
+                    </div>
                   </button>
                 );
               })}
-              {plan.unallocated.map((u) => {
+              {open.map((u) => {
                 const p = profileById[u.containerId];
                 return (
                   <button
@@ -283,6 +302,19 @@ export default function PlanView() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {heldIds.size > 0 && (
+          <div className="hold-list">
+            <div className="mini-head">On hold: no space ({heldIds.size})</div>
+            {plan.unallocated.filter((u) => heldIds.has(u.containerId)).map((u) => (
+              <button key={u.containerId} className="hold-item" onClick={() => selectContainer(u.containerId)}>
+                <strong>{u.containerId}</strong>
+                <span className="dim"> · {profileById[u.containerId].cbm.toFixed(1)} CBM · </span>
+                {u.held.reason}{u.held.note ? ` · “${u.held.note}”` : ''}
+              </button>
+            ))}
           </div>
         )}
 

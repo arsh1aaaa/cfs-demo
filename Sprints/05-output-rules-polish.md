@@ -15,6 +15,20 @@
 - **Rules view** adds a read-only reference table of the zones on the floor plan (computed from the layout data), under the three rules.
 - **Styling pass:** pages run full width as cFMS pages do. Secondary tables sit under pink section bars (Plan view "All containers", output "Recorded locations", Rules "Zones"), matching the green-then-pink pattern in image (1). The rest of the shell already followed the screenshots.
 
+## Post-review change: Hold: no space (brief v4, 2026-12-10)
+
+**Problem:** a container that no slot can take (for example DEMU1000069 without the CB1-01 correction) blocked the whole plan from ever reaching Approved, and the on-screen advice pointed to actions that couldn't work.
+
+**Decision:**
+- "Hold: no space" in the Reviewer panel, with a required reason (a note is required for "Other").
+- Offered only when the container has no **free** eligible slot: it is unplaced, or in a slot reported unavailable. Slots held by other planned containers don't count, so a hold is still possible when the only alternative would be displacing someone.
+- The plan reaches Approved when every container is approved or validly held, with at least one approved. Holding the last open container records the plan, and the form says so first.
+- A hold stops counting if a free eligible slot appears. "Release hold" removes it before recording.
+- The recorded plan lists held containers as "Not placed" with the reason: no slot, no "surfaces on" record, no overwrite.
+- Advice text (approval gate, Reviewer panel, Needs attention, Ask AI) says to hold, or correct step 2 if the space reading is wrong, when nothing is free.
+
+This replaces "the plan cannot reach Approved while anything is unallocated" below: it now applies only to unallocated containers that are not on hold.
+
 ## Goal
 
 Complete the demo narrative:

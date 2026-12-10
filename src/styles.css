@@ -505,3 +505,10 @@ button { font: inherit; }
 .rules-zones { margin-top: 12px; }
 .rules-foot { margin-top: 6px; }
 .flush-section .table-wrap { border-top: 0; }
+
+/* ---------- Hold: no space ---------- */
+.hold-box { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); background: #fafbfd; border-radius: 4px; padding: 8px 10px; }
+.hold-box p { margin: 0; font-size: 12px; }
+.hold-box .link-btn { align-self: flex-start; }
+.hold-list { display: flex; flex-direction: column; gap: 6px; }
+.hold-item { text-align: left; font: inherit; background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 6px 9px; cursor: pointer; color: var(--text); }

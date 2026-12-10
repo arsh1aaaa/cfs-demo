@@ -75,6 +75,17 @@ export function eligibleSlotsFor(profile, slots, taken = {}) {
   return slots.filter((s) => slotEligibility(profile, s, taken[s.id]).ok);
 }
 
+// Slots this container could be moved to without displacing anyone. When there are none, the
+// reviewer may put it on "Hold: no space".
+export function freeSlotsFor(profile, plan) {
+  const taken = Object.fromEntries(
+    plan.assignments.filter((a) => a.containerId !== profile.id).map((a) => [a.slotId, a.containerId])
+  );
+  return eligibleSlotsFor(profile, plan.slots, taken);
+}
+
+export const HOLD_REASONS = ['No slot large enough', 'Zone full', 'Space unusable (damage / equipment)', 'Other'];
+
 // Distance (metres) from a slot's centre to the dock line on the north wall.
 // Used for "closer to the dock" suggestions by the Ask AI flow (src/ai/respond.js).
 export function distanceToDock(slot, dock) {
