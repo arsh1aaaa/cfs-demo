@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFS location planning flow</title>
+<meta name="claude:search" content="Process flow diagrams for a CFS cargo location planning prototype, written for developers. Covers the daily three-step check and plan generation, reviewer actions, the simulated Ask AI reallocation, and the code structure. Flowchart, swimlane-style overview, handover notes.">
+<style>
+  /* Layout: one reading column; each diagram followed by the details it can't hold. */
+  :root {
+    --bg: #f6f6fa; --panel: #ffffff; --ink: #1d1e33; --dim: #5c5e78; --line: #cfd0de;
+    --accent: #2d2f83; --accent-soft: #eaebf8; --ai: #6d4bd8; --ai-soft: #f0ecfc;
+    --warn: #b5620b; --warn-soft: #fdf1e1;
+    --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #13141f; --panel: #1b1c2b; --ink: #e8e9f4; --dim: #a5a7c0; --line: #393b52;
+      --accent: #9ea2f5; --accent-soft: #262949; --ai: #b49cff; --ai-soft: #2a2446;
+      --warn: #f0a653; --warn-soft: #382a1a;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #13141f; --panel: #1b1c2b; --ink: #e8e9f4; --dim: #a5a7c0; --line: #393b52;
+    --accent: #9ea2f5; --accent-soft: #262949; --ai: #b49cff; --ai-soft: #2a2446;
+    --warn: #f0a653; --warn-soft: #382a1a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { font-size: 26px; margin: 0 0 8px; color: var(--accent); text-wrap: balance; }
+  h2 { font-size: 18px; margin: 40px 0 10px; text-wrap: balance; }
+  p, li { max-width: 70ch; }
+  p { margin: 0 0 10px; }
+  code { font: 13px var(--mono); }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .scroll { overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 660px; height: auto; font-family: var(--font); }
+  figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; }
+  .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .main { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .ai { fill: var(--ai-soft); stroke: var(--ai); stroke-width: 1.5; }
+  .warn { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; }
+  .done { fill: var(--accent); stroke: var(--accent); }
+  .t { fill: var(--ink); font-size: 14px; font-weight: 600; text-anchor: middle; }
+  .s { fill: var(--dim); font-size: 12px; text-anchor: middle; }
+  .inv { fill: var(--panel); }
+  .lbl { fill: var(--dim); font-size: 12px; }
+  .flow { fill: none; stroke: var(--dim); stroke-width: 1.5; }
+  .back { fill: none; stroke: var(--dim); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .head { fill: var(--dim); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap">
+</head>
+<body>
+<main>
+  <h1>CFS location planning flow</h1>
+  <p>The prototype proposes a warehouse location for each of the next day's containers. A person checks the inputs first, reviews every proposal, and the approved plan is then shown as recorded in cFMS. It runs locally with dummy data and has no backend, model call or cFMS integration.</p>
+
+  <h2>1. End to end</h2>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 900" role="img" aria-label="Retrieve and confirm data, verify and correct space, generate a plan with the rules engine, review each container, and record the plan once every container is approved or on hold.">
+      <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
+
+      <rect class="box" x="220" y="8" width="320" height="48" rx="24"/>
+      <text class="t" x="380" y="29">Inputs</text>
+      <text class="s" x="380" y="46">Bookings, containers, warehouse layout (dummy)</text>
+      <path class="flow" d="M380 56V86" marker-end="url(#a)"/>
+
+      <rect class="main" x="220" y="88" width="320" height="70" rx="6"/>
+      <text class="t" x="380" y="111">Step 1 · Retrieve and confirm data</text>
+      <text class="s" x="380" y="130">Summary and data-quality flags</text>
+      <text class="s" x="380" y="147">User acknowledges each flag, then confirms</text>
+      <path class="flow" d="M380 158V188" marker-end="url(#a)"/>
+
+      <rect class="main" x="220" y="190" width="320" height="70" rx="6"/>
+      <text class="t" x="380" y="213">Step 2 · Verify and confirm space</text>
+      <text class="s" x="380" y="232">Floor-plan map of every slot</text>
+      <text class="s" x="380" y="249">User confirms the space is correct</text>
+      <path class="flow" d="M540 225H582" marker-start="url(#a)" marker-end="url(#a)"/>
+      <rect class="box" x="584" y="190" width="166" height="70" rx="6"/>
+      <text class="t" x="667" y="213">Slot corrections</text>
+      <text class="s" x="667" y="232">Occupied, partly free,</text>
+      <text class="s" x="667" y="249">blocked or free + reason</text>
+      <path class="flow" d="M380 260V290" marker-end="url(#a)"/>
+
+      <rect class="main" x="220" y="292" width="320" height="96" rx="6"/>
+      <text class="t" x="380" y="315">Step 3 · Rules engine builds the plan</text>
+      <text class="s" x="380" y="335">1. Zone eligibility</text>
+      <text class="s" x="380" y="353">2. Container fits slot (no import/export mixing)</text>
+      <text class="s" x="380" y="371">3. Tie-breaker (placeholder)</text>
+      <path class="flow" d="M380 388V418" marker-end="url(#a)"/>
+
+      <rect class="box" x="220" y="420" width="320" height="48" rx="6"/>
+      <text class="t" x="380" y="441">Proposed plan</text>
+      <text class="s" x="380" y="458">Each container: proposed slot + reason, or not placed</text>
+      <path class="back" d="M220 444H150V225H218" marker-end="url(#a)"/>
+      <text class="lbl" x="142" y="328" text-anchor="end">Edit space checks:</text>
+      <text class="lbl" x="142" y="344" text-anchor="end">plan is discarded</text>
+
+      <path class="flow" d="M380 468V490M95 490H665"/>
+      <path class="flow" d="M95 490V516" marker-end="url(#a)"/>
+      <path class="flow" d="M285 490V516" marker-end="url(#a)"/>
+      <path class="flow" d="M475 490V516" marker-end="url(#a)"/>
+      <path class="flow" d="M665 490V516" marker-end="url(#a)"/>
+      <text class="lbl" x="392" y="483">Reviewer, per container</text>
+
+      <rect class="box" x="10" y="518" width="170" height="74" rx="6"/>
+      <text class="t" x="95" y="541">Approve</text>
+      <text class="s" x="95" y="561">One at a time,</text>
+      <text class="s" x="95" y="578">or Approve &amp; next</text>
+      <rect class="box" x="200" y="518" width="170" height="74" rx="6"/>
+      <text class="t" x="285" y="541">Manual reassign</text>
+      <text class="s" x="285" y="561">Eligible slots only,</text>
+      <text class="s" x="285" y="578">warns if it displaces</text>
+      <rect class="ai" x="390" y="518" width="170" height="74" rx="6"/>
+      <text class="t" x="475" y="541">Ask AI (diagram 2)</text>
+      <text class="s" x="475" y="561">Describe a floor problem,</text>
+      <text class="s" x="475" y="578">accept a suggestion</text>
+      <rect class="warn" x="580" y="518" width="170" height="74" rx="6"/>
+      <text class="t" x="665" y="541">Hold: no space</text>
+      <text class="s" x="665" y="561">Only if no free slot fits,</text>
+      <text class="s" x="665" y="578">reason required</text>
+
+      <path class="flow" d="M95 592V618M285 592V618M475 592V618M665 592V618M95 618H665"/>
+      <path class="flow" d="M380 618V638" marker-end="url(#a)"/>
+      <path class="box" d="M380 640L540 688L380 736L220 688Z"/>
+      <text class="t" x="380" y="684">Every container</text>
+      <text class="t" x="380" y="702">approved or held?</text>
+      <path class="back" d="M220 688H4V504H93" marker-end="url(#a)"/>
+      <text class="lbl" x="14" y="680">No: keep reviewing</text>
+      <path class="flow" d="M380 736V766" marker-end="url(#a)"/>
+      <text class="lbl" x="390" y="756">Yes</text>
+
+      <rect class="done" x="220" y="768" width="320" height="52" rx="26"/>
+      <text class="t inv" x="380" y="790">Approved · Recorded in cFMS</text>
+      <text class="s inv" x="380" y="808">Held containers listed as not placed</text>
+      <path class="flow" d="M380 820V846" marker-end="url(#a)"/>
+
+      <rect class="box" x="220" y="848" width="320" height="46" rx="6"/>
+      <text class="t" x="380" y="868">Overwrite a location (optional)</text>
+      <text class="s" x="380" y="885">Eligible free slot only; stays recorded and is marked</text>
+    </svg>
+    </div>
+    <figcaption>Each step unlocks only after the one before it is confirmed. Manual reassign and accepted AI moves return a container to proposed, so it needs approval again.</figcaption>
+  </figure>
+
+  <h2>2. Ask AI reallocation</h2>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 500" role="img" aria-label="A reviewer message is parsed; slot and area problems are recorded immediately; the rules engine finds free eligible slots; suggestions are shown as cards; nothing moves until accepted.">
+      <rect class="box" x="220" y="8" width="320" height="48" rx="24"/>
+      <text class="t" x="380" y="29">Reviewer message</text>
+      <text class="s" x="380" y="46">Typed, or a suggested prompt</text>
+      <path class="flow" d="M380 56V86" marker-end="url(#a)"/>
+
+      <rect class="ai" x="220" y="88" width="320" height="52" rx="6"/>
+      <text class="t" x="380" y="110">Understand (simulated)</text>
+      <text class="s" x="380" y="128">Keywords + slot, container and area ids</text>
+
+      <path class="flow" d="M220 114H182" marker-end="url(#a)"/>
+      <rect class="box" x="10" y="88" width="170" height="52" rx="6"/>
+      <text class="t" x="95" y="110">Whole-plan request</text>
+      <text class="s" x="95" y="128">Politely declined</text>
+      <path class="flow" d="M540 114H578" marker-end="url(#a)"/>
+      <rect class="box" x="580" y="88" width="170" height="52" rx="6"/>
+      <text class="t" x="665" y="110">Unclear message</text>
+      <text class="s" x="665" y="128">Offers example prompts</text>
+      <path class="flow" d="M380 140V170" marker-end="url(#a)"/>
+
+      <rect class="warn" x="190" y="172" width="380" height="70" rx="6"/>
+      <text class="t" x="380" y="195">Slot or area problem: record it immediately</text>
+      <text class="s" x="380" y="214">Added to the step 2 corrections log</text>
+      <text class="s" x="380" y="231">Container in that slot is flagged and loses approval</text>
+      <path class="flow" d="M380 242V272" marker-end="url(#a)"/>
+      <path class="back" d="M240 140V156H170V300H218" marker-end="url(#a)"/>
+      <text class="lbl" x="160" y="212" text-anchor="end">Move request:</text>
+      <text class="lbl" x="160" y="228" text-anchor="end">nothing to record</text>
+
+      <rect class="main" x="220" y="274" width="320" height="52" rx="6"/>
+      <text class="t" x="380" y="296">Rules engine filters the slots</text>
+      <text class="s" x="380" y="314">Same eligibility check as the plan; free slots only</text>
+      <path class="flow" d="M380 326V356" marker-end="url(#a)"/>
+
+      <rect class="ai" x="190" y="358" width="380" height="52" rx="6"/>
+      <text class="t" x="380" y="380">One card per affected container</text>
+      <text class="s" x="380" y="398">Understood, checked, suggestion, arrow on the map</text>
+
+      <path class="flow" d="M380 410V428M95 428H665"/>
+      <path class="flow" d="M95 428V442" marker-end="url(#a)"/>
+      <path class="flow" d="M285 428V442" marker-end="url(#a)"/>
+      <path class="flow" d="M475 428V442" marker-end="url(#a)"/>
+      <path class="flow" d="M665 428V442" marker-end="url(#a)"/>
+
+      <rect class="main" x="10" y="444" width="170" height="48" rx="6"/>
+      <text class="t" x="95" y="465">Accept</text>
+      <text class="s" x="95" y="482">Moves, back to proposed</text>
+      <rect class="box" x="200" y="444" width="170" height="48" rx="6"/>
+      <text class="t" x="285" y="465">Alternatives / Refine</text>
+      <text class="s" x="285" y="482">Other legal slots</text>
+      <rect class="box" x="390" y="444" width="170" height="48" rx="6"/>
+      <text class="t" x="475" y="465">Do it manually</text>
+      <text class="s" x="475" y="482">Opens the slot picker</text>
+      <rect class="box" x="580" y="444" width="170" height="48" rx="6"/>
+      <text class="t" x="665" y="465">Dismiss</text>
+      <text class="s" x="665" y="482">No move</text>
+    </svg>
+    </div>
+    <figcaption>No model is called. The wording is templated, but every suggested slot is computed by the rules engine. A reported problem is saved even if the card is dismissed; a container only moves on Accept.</figcaption>
+  </figure>
+
+  <h2>Rules the engine applies</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>Order</th><th>Rule</th><th>Detail</th></tr>
+    <tr><td>1</td><td>Zone eligibility</td><td>Long-length to LL, over-height or odd-size to ODD, local import to LC, everything else to CB or 2TR. Mixed cargo follows the most restrictive booking. STAGE, KIOSK, HRS and the office are never targets.</td></tr>
+    <tr><td>2</td><td>Container fits slot</td><td>One container per slot, free or partly free with enough CBM, and import and export never share.</td></tr>
+    <tr><td>3</td><td>Tie-breaker</td><td><strong>Placeholder, to be defined with users:</strong> least spare CBM, then lowest slot id.</td></tr>
+  </table>
+  </div>
+  <p style="margin-top:10px">Restricted cargo is placed first, then general cargo from largest to smallest, so the same inputs always give the same plan.</p>
+
+  <h2>3. How the code fits together</h2>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 760 250" role="img" aria-label="React components dispatch actions to a single reducer, which uses the rules engine and dummy data; the Ask AI module also uses the rules engine.">
+      <rect class="box" x="10" y="20" width="220" height="62" rx="6"/>
+      <text class="t" x="120" y="46">src/components</text>
+      <text class="s" x="120" y="65">Screens and the SVG floor plan</text>
+      <path class="flow" d="M230 51H268" marker-end="url(#a)"/>
+      <rect class="main" x="270" y="20" width="220" height="62" rx="6"/>
+      <text class="t" x="380" y="46">src/state/AppState.jsx</text>
+      <text class="s" x="380" y="65">One reducer, in memory only</text>
+      <rect class="ai" x="530" y="20" width="220" height="62" rx="6"/>
+      <text class="t" x="640" y="46">src/ai</text>
+      <text class="s" x="640" y="65">understand.js, respond.js</text>
+
+      <rect class="main" x="270" y="164" width="220" height="62" rx="6"/>
+      <text class="t" x="380" y="190">src/engine/rules.js</text>
+      <text class="s" x="380" y="209">Pure functions, all eligibility</text>
+      <rect class="box" x="10" y="164" width="220" height="62" rx="6"/>
+      <text class="t" x="120" y="190">src/data</text>
+      <text class="s" x="120" y="209">Layout coordinates, containers</text>
+
+      <path class="flow" d="M380 82V162" marker-end="url(#a)"/>
+      <text class="lbl" x="390" y="127">plan, validate moves</text>
+      <path class="flow" d="M640 82V195H492" marker-end="url(#a)"/>
+      <text class="lbl" x="630" y="127" text-anchor="end">same check</text>
+      <path class="flow" d="M290 82L150 162" marker-end="url(#a)"/>
+      <text class="lbl" x="190" y="115" text-anchor="end">reads</text>
+      <path class="flow" d="M120 20V8H640V18" marker-end="url(#a)"/>
+    </svg>
+    </div>
+    <figcaption>Components dispatch actions to the reducer. The Ask AI panel also calls <code>src/ai</code> directly and dispatches the result. The reducer re-checks every move, so state cannot hold an illegal placement.</figcaption>
+  </figure>
+
+  <h2>For the APEX build</h2>
+  <ul>
+    <li>The production front end is Oracle APEX. The floor plan is plain SVG drawn from a coordinates table (x, y, width, height, zone, status), so it can be rebuilt as a Dynamic Content region or Template Component, with clicks opening a modal page.</li>
+    <li>The rules and approval logic are in <code>src/engine/rules.js</code> and <code>src/state/AppState.jsx</code>. Treat them as the behaviour reference; this is demo code, not production code.</li>
+    <li>The written spec is <code>cfs-prototype-brief.md</code>, with decisions per sprint in <code>Sprints/</code>. <code>README.md</code> has run instructions and a demo script.</li>
+  </ul>
+
+  <h2>Not decided or not built</h2>
+  <ul>
+    <li>The tie-breaker rule.</li>
+    <li>Who holds the reviewer role.</li>
+    <li>Whether the two LL areas in the truck-bay strip are real storage.</li>
+    <li>A held container cannot be placed after the plan is recorded.</li>
+    <li>Out of scope: cFMS integration, login, persistence, a live AI model, whole-plan replanning and dangerous-goods rules.</li>
+  </ul>
+</main>
+</body>
+</html>
