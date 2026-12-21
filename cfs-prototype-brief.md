@@ -32,6 +32,10 @@ Revision log
   - Happy flow first. The Ask AI panel, Hold: no space, overwrite-after-recording and the export-job-linked-later case are parked, not shown (§5, §6).
 - v7 (2026-12-21, after the Sprint 7 walkthrough; built in Sprint 8):
   - Placing cargo in a slot other than the suggested one no longer needs an "Other" mode. The map always outlines the slots the selected lot is allowed into, and tapping any slot opens one slot sheet. From the sheet the clerk can put the lot there (if allowed), see why not (if not), or report a problem with the slot. Correcting a slot is a secondary action from that sheet, not what a tap does by default (§2, §3).
+- v8 (2026-12-21, after the Sprint 8 review; built in Sprint 9):
+  - The "Placed today" list is removed from the live queue. The clerk doesn't need it: placed cargo is visible on the map, the record lives in cFMS, and moving placed cargo is parked. The lot card's "✓ Placed in …" is the confirmation. No count replaces it. The queue becomes one column: Needs location, then Arrived – not started (§2, §3).
+  - The Needs location cards lose their blue accent (left bar and blue border); the Place button is the only blue on the card (§3, §8).
+  - A fixed type scale and hierarchy rules apply to every screen (§8).
 
 1. Purpose
 
@@ -47,10 +51,10 @@ The user is the tally/sorting clerk, standing on the floor with a landscape tabl
 
 The flow the demo walks through:
 
-1. Live queue. The clerk sees containers in three groups:
+1. Live queue. The clerk sees containers in two groups:
    - Needs location: unstuffing has started. These are the ones to act on.
    - Arrived, not started: visible for context, not allocated yet.
-   - Placed today: a running log of lots placed, with their slot and time.
+   Containers whose cargo is all placed drop off the queue. There is no "placed today" list: placed cargo shows on the map, and the record lives in cFMS.
 2. A new event arrives. In the prototype, a "Next event" control in the header simulates the cFMS feed: a container arrives, or its unstuffing starts. When unstuffing starts, the container moves into Needs location.
 3. Place cargo. The clerk taps the container. The screen shows the floor map on the left and the container's cargo lots on the right. For each lot the system suggests one slot, worked out by the real rules engine (§5) against the latest slot state. Each lot shows its export job, destination, CBM and the suggested slot.
    - One lot is selected at a time: the first unplaced lot is selected automatically, tapping another lot card switches to it, and after a placement the next unplaced lot is selected.
@@ -58,7 +62,7 @@ The flow the demo walks through:
    - Placed: the clerk has put the cargo in the suggested slot. One tap records it. This is the happy path.
    - Somewhere else: the clerk taps the slot on the map where the cargo actually went. The slot sheet offers "Put <lot> here", which records it (see "Slot sheet" in §3). There is no separate "Other" mode.
    - Why this slot: one line, behind a tap, naming the rule that decided it (for example "Next to EJ-2412-007 in CB2, held by Jakarta").
-4. When every lot of the container is placed, the clerk goes back to the queue. The placements appear under Placed today and are part of the live slot state, so the next container's suggestions take them into account (for example, the next lot of the same export job is suggested next to the first).
+4. When every lot of the container is placed, the clerk goes back to the queue. The container drops off the queue. Its placements are recorded and are part of the live slot state, so the next container's suggestions take them into account (for example, the next lot of the same export job is suggested next to the first).
 
 A placed lot is "recorded in cFMS" straight away. There is no separate approve or record step.
 
@@ -82,7 +86,7 @@ Landscape tablet layout. Big tap targets, minimal text, no dense tables.
 
 Header. App name, the simulated clock, the "Next event" control, and a link to the Rules view.
 
-Live queue. Three groups as in §2: Needs location (large tappable cards: container id, unstuffing start time, number of lots), Arrived – not started (plain rows with arrival time), Placed today (lot, slot, time). This replaces the old Home screen, the step 1 result and the Approved/output view.
+Live queue. One column, two groups as in §2: Needs location (large tappable cards: container id, unstuffing start time, number of lots; plain white with a thin grey border, the Place button the only blue on the card), then Arrived – not started (quieter plain rows with arrival time). No placed-today list or count. This replaces the old Home screen, the step 1 result and the Approved/output view.
 
 Place cargo. Opened from a Needs location card.
 - Left: the floor-plan map, whole floor. For the selected lot: the suggested slot emphasised and its area highlighted, and a light outline on every other allowed slot.
@@ -172,9 +176,26 @@ The real cFMS screenshots in this folder, image (1).png and image (2).png, are t
 
 v6 adds: the screens are for a landscape tablet used on the floor. Keep them clean: large touch targets (at least 44 px), few words, no dense tables, one primary action per card. The recorded state uses navy, not orange (orange means "on hold" in cFMS).
 
+v8 adds a fixed type scale, used on every screen (tablet sizes, px):
+
+| Level | Size / weight | Used for |
+|---|---|---|
+| Display | 28 / bold | The one thing to act on: the suggested slot ("CB2-02"); the clock |
+| Title | 20 / bold | What the screen or card is about: container id, sheet title |
+| Heading | 16 / semibold | Lot name (EJ-2412-007), button labels |
+| Body | 15 / regular | Details: CBM, bookings, reasons, sheet text |
+| Caption | 13 / regular, grey | Hints, legend, timestamps, "Tap to select" |
+| Label | 12 / semibold, uppercase, grey | Section labels (NEEDS LOCATION, ARRIVED) |
+
+Hierarchy rules:
+- One dominant element per region. On a lot card it is the suggested slot.
+- Contrast comes from weight and colour before size. Grey marks secondary text.
+- Labels are never louder than the content they label.
+- Blue is only for actions and the suggested slot. Destination colours stay on the chips.
+
 9. Status
 
-Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md) and is awaiting review. An open point from the same review, how bookings and groups are demarcated on the map, is parked until Sprint 8 is reviewed. README.md is the handoff: how to run it and the demo script.
+Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md) and is awaiting review. An open point from the Sprint 7 review, how bookings and groups are demarcated on the map, is still parked. README.md is the handoff: how to run it and the demo script.
 
 10. Production context — Oracle APEX
 

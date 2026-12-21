@@ -4,7 +4,7 @@
 
 ## Status
 
-**Built, awaiting review.** The decisions below came from the Sprint 7 walkthrough discussion on 2026-12-21. The demo script is in `README.md`.
+**Built and reviewed.** (The review led to Sprint 9: removing "Placed today" from the queue.) The decisions below came from the Sprint 7 walkthrough discussion on 2026-12-21. The demo script is in `README.md`.
 
 ## Why
 

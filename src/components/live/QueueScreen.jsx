@@ -1,22 +1,21 @@
 import { useAppState } from '../../state/AppState.jsx';
 import { queue } from '../../state/selectors.js';
 import { fmtTime } from '../../data/events.js';
-import { lotLabel } from '../../data/derive.js';
 import { destColor } from '../map/FloorPlanMap.jsx';
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
-// Live queue (Sprint 7). Replaces the Home steps, the step 1 summary and the recorded-plan view.
+// Live queue (Sprints 7–9). One column: Needs location, then Arrived – not started.
+// There is no "placed today" list (Sprint 9): placed cargo shows on the map, and the record
+// lives in cFMS. A container drops off the queue once all its cargo is placed.
 export default function QueueScreen() {
   const { state, dispatch } = useAppState();
   const { needs, arrived } = queue(state);
-  const lotById = Object.fromEntries(state.data.lots.map((l) => [l.id, l]));
-  const placed = [...state.placements].reverse();
 
   return (
     <div className="q-screen">
-      <section className="q-col q-main">
-        <h2 className="q-head q-head-needs">
+      <section className="q-col">
+        <h2 className="q-head">
           Needs location <span className="q-count">{needs.length}</span>
         </h2>
         {needs.length === 0 ? (
@@ -56,37 +55,11 @@ export default function QueueScreen() {
             {arrived.map((e) => (
               <li key={e.container.id}>
                 <span className="q-row-id">{e.container.id}</span>
-                <span className="dim">arrived {fmtTime(e.arrivedAt)}</span>
+                <span className="q-row-time">arrived {fmtTime(e.arrivedAt)}</span>
               </li>
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="q-col q-side">
-        <h2 className="q-head">
-          Placed today <span className="q-count">{placed.length}</span>
-        </h2>
-        {placed.length === 0 ? (
-          <div className="q-empty small">Nothing placed yet.</div>
-        ) : (
-          <ul className="q-rows q-placed">
-            {placed.map((p) => {
-              const lot = lotById[p.lotId];
-              return (
-                <li key={p.lotId}>
-                  <span className="q-placed-slot">{p.slotId}</span>
-                  <span className="q-placed-lot">
-                    {lotLabel(lot)}
-                    <span className="dim"> · from {lot.containerId}</span>
-                  </span>
-                  <span className="dim">{fmtTime(p.at)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="q-foot dim">Each placement is recorded in cFMS when the clerk taps Placed.</p>
       </section>
     </div>
   );

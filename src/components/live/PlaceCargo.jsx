@@ -94,7 +94,7 @@ export default function PlaceCargo() {
       <aside className="p-side">
         <div className="p-side-head">
           <div className="p-cont-id">{container.id}</div>
-          <div className="dim">{lots.length === 1 ? '1 lot' : `${lots.length} lots`} · {containerTotals(container).cbm} CBM</div>
+          <div className="p-cont-sub">{lots.length === 1 ? '1 lot' : `${lots.length} lots`} · {containerTotals(container).cbm} CBM</div>
         </div>
 
         <div className="p-lots">
@@ -125,7 +125,7 @@ export default function PlaceCargo() {
                 {p ? (
                   <div className="lot-placed">
                     ✓ Placed in <strong>{p.slotId}</strong> · {fmtTime(p.at)}
-                    {p.by === 'other' && <span className="dim"> · slot chosen by clerk</span>}
+                    {p.by === 'other' && <span className="lot-tap"> · slot chosen by clerk</span>}
                   </div>
                 ) : (
                   <>
@@ -149,7 +149,7 @@ export default function PlaceCargo() {
                       </button>
                     )}
                     {isSelected && a && whyId === l.id && <p className="lot-why">{a.reason.why}</p>}
-                    {!isSelected && <div className="lot-tap dim">Tap to select</div>}
+                    {!isSelected && <div className="lot-tap">Tap to select</div>}
                   </>
                 )}
               </div>

@@ -22,7 +22,7 @@ Open http://localhost:5173. The screens are designed for a landscape tablet (abo
 1. **The live queue.** The app opens at 08:00.
    - **DEMU1000011** is under *Needs location*, because its unstuffing started at 07:55.
    - DEMU1000048 is under *Arrived – not started*.
-   - Nothing has been placed yet. There's no retrieve, confirm or verify step.
+   - There's no retrieve, confirm or verify step, and no list of what's been placed: placed cargo shows on the map, and the record lives in cFMS.
 2. **Place DEMU1000011.** Tap the card. The map is on the left and the container's two cargo lots are on the right. The first lot is selected automatically.
    - **EJ-2412-007 · Jakarta** is suggested for **CB2-02**. The slot pulses and its area is outlined. Every other slot this lot is allowed into has a green outline. Tap *Why this slot?* to see "CB2 is held by Jakarta".
    - Tap **CB1-04** on the map. The sheet says EJ-2412-007 can't go there, because it holds Ho Chi Minh cargo and different destinations never share a slot. Close it; nothing was placed.
@@ -34,7 +34,7 @@ Open http://localhost:5173. The screens are designed for a landscape tablet (abo
 5. **Correct a slot.** Tap *Next event* (DEMU1000032 starts unstuffing) and open it. The long-length lot is suggested for LL-2-01.
    - Tap **LL-2-01** on the map, then *Something wrong with this slot?* → *Blocked* → *Equipment* → *Save*. No long-length slot is left, and the card says so.
    - Tap LL-2-01 again: the sheet says the lot can't go there because the slot is blocked. Tap *Something wrong with this slot?* → *Undo correction*. The suggestion comes back. Place it.
-6. **Play out the day.** Keep tapping *Next event* and placing each container until the button reads *End of scripted day*. That's 9 lots placed in total.
+6. **Play out the day.** Keep tapping *Next event* and placing each container until the button reads *End of scripted day*. Both Needs location and Arrived are then empty, and the map shows all 9 lots placed.
 7. **Rules.** Tap *Rules* in the header to see the four rules in order, read-only.
 
 ## Where things are
