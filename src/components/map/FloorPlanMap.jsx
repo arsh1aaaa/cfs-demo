@@ -25,11 +25,13 @@ export const destColor = (d) => DEST_COLORS[d] ?? '#334155';
 
 // Export-job groups on the plan: the slots holding each job's lots, split into runs of adjacent
 // slots. Only jobs with more than one lot are drawn.
-function jobGroups(planBySlot, profileById, slotById) {
+// entries: [{ lotId, slotId }]
+function jobGroups(entries, profileById, slotById) {
   const byJob = {};
-  for (const a of Object.values(planBySlot)) {
+  for (const a of entries) {
     const j = profileById[a.lotId]?.exportJob;
-    if (j && slotById[a.slotId]) (byJob[j] ??= []).push(slotById[a.slotId]);
+    const s = slotById[a.slotId];
+    if (j && s && !(byJob[j] ??= []).includes(s)) byJob[j].push(s);
   }
   const groups = [];
   for (const [job, ss] of Object.entries(byJob)) {
@@ -132,6 +134,7 @@ function SlotLabel({ s, lines }) {
 export default function FloorPlanMap({
   building, areas, slots, dock, selectedId, onSlotClick, interactive = true,
   planBySlot, profileById = {}, renderSlotExtra, pick, aiOverlay,
+  live = false, highlight = {}, focusArea = null, picking = false, fmt = String,
 }) {
   const slotById = Object.fromEntries(slots.map((s) => [s.id, s]));
   const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
@@ -139,8 +142,15 @@ export default function FloorPlanMap({
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
   const planMode = !!planBySlot;
+  // Live mode (Sprint 7): slots carry `placed` (today's placements); holders come from the live
+  // slot state itself.
+  const placedEntries = live ? slots.flatMap((s) => s.placed ?? []) : [];
   const holders = areaHolders(slots, planMode ? Object.values(planBySlot) : [], profileById);
-  const groups = planMode ? jobGroups(planBySlot, profileById, slotById) : [];
+  const groups = planMode
+    ? jobGroups(Object.values(planBySlot), profileById, slotById)
+    : live
+      ? jobGroups(placedEntries, profileById, slotById)
+      : [];
   const destinations = [...new Set(Object.values(holders).flatMap((set) => [...set]))].sort();
   const sharedAreas = Object.entries(holders).filter(([, set]) => set.size > 1).map(([id]) => id);
 
@@ -209,9 +219,18 @@ export default function FloorPlanMap({
           const selected = s.id === selectedId;
           const plan = planBySlot ? planBySlot[s.id] : undefined;
           const pk = pick ? pick[s.id] : undefined; // reassign mode: { kind: 'ok' | 'no' | 'cur', why, conflict, target }
-          const prof = plan ? profileById[plan.lotId] : null;
+          const lastPlaced = live && s.placed?.length ? s.placed[s.placed.length - 1] : null;
+          const prof = plan ? profileById[plan.lotId] : lastPlaced ? profileById[lastPlaced.lotId] : null;
           const tags = prof ? lotTags(prof) : null;
-          const lines = plan
+          const hl = highlight[s.id]; // live: 'focus' | 'suggest' | 'eligible'
+          const lines = lastPlaced
+            ? [
+                { t: s.id, max: 1.0, bold: true },
+                { t: tags[0], max: 1.0, bold: true, cls: 'slot-cont' },
+                { t: tags[1], max: 0.85, cls: 'slot-cont2' },
+                { t: `✓ Placed ${fmt(lastPlaced.at)}${s.placed.length > 1 ? ` (+${s.placed.length - 1})` : ''}`, max: 0.85, cls: 'slot-sub' },
+              ]
+            : plan
             ? [
                 { t: s.id, max: 1.0, bold: true },
                 { t: tags[0], max: 1.0, bold: true, cls: 'slot-cont' },
@@ -229,11 +248,12 @@ export default function FloorPlanMap({
           return (
             <g
               key={s.id}
-              className={`slot st-${plan ? plan.status : s.status} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${plan?.slotIssue ? 'slot-issue' : ''} ${plan?.overwritten ? 'overwritten' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
+              className={`slot st-${plan ? plan.status : lastPlaced ? 'placed' : s.status} ${hl ? `hl-${hl}` : ''} ${picking && hl !== 'eligible' ? 'dimmed' : ''} ${pk ? `pick-${pk.kind}` : ''} ${pk?.conflict ? 'pick-swap' : ''} ${pk?.target ? 'pick-target' : ''} ${selected ? 'selected' : ''} ${plan?.slotIssue ? 'slot-issue' : ''} ${plan?.overwritten ? 'overwritten' : ''} ${interactive ? 'clickable' : ''} ${area.openQuestion ? 'open-q' : ''}`}
               onClick={interactive && onSlotClick ? () => onSlotClick(s.id) : undefined}
             >
               <title>
                 {`${s.id} · ${ZONE_TYPES[s.zone].label}\n${statusLabel(s)}\nMax ${s.maxCbm} CBM · ≈ ${s.approxM2} m²`}
+                {lastPlaced ? `\nPlaced today: ${s.placed.map((p) => profileById[p.lotId]?.tag ?? p.lotId).join(', ')}` : ''}
                 {plan ? `\n${plan.status === 'approved' ? 'Approved' : 'Proposed'}: ${prof?.tag ?? plan.lotId}\n${plan.reason.text}` : ''}
                 {plan?.slotIssue ? `\nSlot reported unavailable: ${plan.slotIssue}` : ''}
                 {plan?.overwritten ? `\nManually overwritten after approval (was ${plan.overwritten.from})` : ''}
@@ -258,6 +278,12 @@ export default function FloorPlanMap({
         {areas.filter((a) => ZONE_TYPES[a.type].allocatable).map((a) => (
           <rect key={`o${a.id}`} x={a.x} y={a.y} width={a.w} height={a.h} className={`area-outline ${a.openQuestion ? 'open-q' : ''}`} />
         ))}
+
+        {/* Live: the area of the suggested slot for the lot in hand. */}
+        {focusArea && areaById[focusArea] && (() => {
+          const a = areaById[focusArea];
+          return <rect x={a.x - 0.45} y={a.y - 0.45} width={a.w + 0.9} height={a.h + 0.9} rx={0.6} className="area-focus" />;
+        })()}
 
         {/* Destination band per area: which final destination(s) hold it (rule 3). */}
         {areas.filter((a) => holders[a.id]).map((a) => {
@@ -364,6 +390,16 @@ export default function FloorPlanMap({
         <text x={building.width + 0.5} y={-0.8} fontSize={1.4} textAnchor="end" className="compass">N ↑</text>
       </svg>
 
+      {live ? (
+        // Live (Sprint 7): destination colours only. Slots say their own status in words.
+        <div className="map-legend live-legend">
+          {destinations.map((d) => (
+            <span key={d} className="dest-chip" style={{ background: destColor(d) }}>{d}</span>
+          ))}
+          {Object.values(highlight).includes('focus') && <span><i className="lg lg-focus" /> Suggested</span>}
+          {picking && <span><i className="lg lg-eligible" /> Allowed</span>}
+        </div>
+      ) : (
       <div className="map-legend">
         {planMode && <span><i className="lg st-proposed" /> Proposed</span>}
         {planMode && <span><i className="lg st-approved" /> Approved</span>}
@@ -391,6 +427,7 @@ export default function FloorPlanMap({
           CB Cargo Bay · 2TR 2 Tier Rack · ODD Odd Size · LL Long Length · LC Local Cargo
         </span>
       </div>
+      )}
     </div>
   );
 }

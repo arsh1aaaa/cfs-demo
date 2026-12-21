@@ -155,7 +155,7 @@ export function groupingTier(profile, slot, holders, jobSlots = []) {
   const held = holders[slot.area] ? [...holders[slot.area]] : [];
   const others = held.filter((d) => d !== profile.destination);
   const own = held.includes(profile.destination);
-  const nextToJob = !!profile.exportJob && jobSlots.some((js) => adjacent(js, slot));
+  const nextToJob = !!profile.exportJob && jobSlots.some((js) => js.id === slot.id || adjacent(js, slot));
   const tier = nextToJob ? 0 : own ? 1 : others.length ? 3 : 2;
   return { tier, others, own, nextToJob };
 }
@@ -264,7 +264,12 @@ function unallocatedReason(profile, inZone, taken) {
 //   { assignments: [{ lotId, slotId, zone, cbm, availableCbm, status:'proposed', shared, reason }],
 //     unallocated: [{ lotId, reason }] }
 // reason = { short, text, trace[4] }
-export function generatePlan(lots, slots) {
+//
+// Live use (Sprint 7): called for one container's lots against the live slots, where cargo placed
+// earlier today already holds its area. `priorJobSlots` ({ exportJob: [slot] }) gives the slots
+// of export-job lots placed earlier, so a job's lots group across containers that unstuff at
+// different times.
+export function generatePlan(lots, slots, { priorJobSlots = {} } = {}) {
   const profiles = lots.map(lotProfile);
   const profileById = Object.fromEntries(profiles.map((p) => [p.id, p]));
   const holders = areaHolders(slots);
@@ -285,7 +290,9 @@ export function generatePlan(lots, slots) {
 
     // Rule 3: keep only the best-ranked slots for destination & job grouping.
     const jobSlots = p.exportJob
-      ? Object.entries(slotOfLot).filter(([lid]) => profileById[lid].exportJob === p.exportJob).map(([, sid]) => slotById[sid])
+      ? (priorJobSlots[p.exportJob] ?? []).concat(
+          Object.entries(slotOfLot).filter(([lid]) => profileById[lid].exportJob === p.exportJob).map(([, sid]) => slotById[sid])
+        )
       : [];
     const tierOf = (s) => groupingTier(p, s, holders, jobSlots).tier;
     let pool = suitable;
@@ -343,6 +350,21 @@ export function generatePlan(lots, slots) {
       text = `Tie-breaker (placeholder): closest fit of ${m} suitable slots, ${fitTxt}`;
     }
 
+    // One plain line for the clerk's "Why this slot" (Sprint 7).
+    const fitsTxt = `Fits: ${p.cbm} of ${slot.availableCbm} CBM.`;
+    const why =
+      g.tier === 3
+        ? `Shared area: no ${p.destination} or unclaimed area had room, so it shares ${slot.area} with ${andList(g.others)}. ${fitsTxt}`
+        : g.tier === 0
+          ? `Next to the rest of ${p.exportJob} in ${slot.area}. ${fitsTxt}`
+          : restricted
+            ? `${p.label[0].toUpperCase()}${p.label.slice(1)} cargo goes to ${zonesTxt}${g.tier != null ? `; ${slot.area} is ${g.tier === 2 ? 'now ' : ''}held by ${p.destination}` : ''}. ${fitsTxt}`
+            : g.tier === 1
+              ? `${slot.area} is held by ${p.destination}. ${fitsTxt}`
+              : g.tier === 2
+                ? `${anyOwnArea ? `No area held by ${p.destination} had room` : `No area is held by ${p.destination} yet`}, so it takes ${slot.area}, which no destination held. ${fitsTxt}`
+                : `No final destination, so placed by cargo type only (closest fit). ${fitsTxt}`;
+
     const trace = [
       `Zone eligibility: ${p.label} cargo → ${zonesTxt} (${inZone.length} slots).`,
       `Lot fits slot: ${m} of ${inZone.length} slots have ≥ ${p.cbm} CBM available and no other destination's cargo.`,
@@ -363,7 +385,7 @@ export function generatePlan(lots, slots) {
       availableCbm: slot.availableCbm,
       status: 'proposed',
       shared: g.tier === 3,
-      reason: { short, text, trace },
+      reason: { short, text, trace, why },
     });
   }
 

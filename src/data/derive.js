@@ -185,6 +185,39 @@ export function effectiveSlots(slots, corrections) {
   });
 }
 
+// The live slot state (Sprint 7): the system reading, plus the clerk's corrections, plus every
+// lot placed today. A placed lot uses up its CBM and holds the slot for its destination, so the
+// next suggestions take it into account. A slot with less than 1 CBM left counts as occupied.
+// Cargo with no final destination never shares a slot, so its slot is closed to further cargo.
+//   placements: [{ lotId, slotId, at }]
+// Each live slot carries `placed`: the placements in it, oldest first.
+export function liveSlots(slots, corrections, placements, lotById) {
+  const base = effectiveSlots(slots, corrections);
+  const bySlot = {};
+  for (const p of placements) (bySlot[p.slotId] ??= []).push(p);
+  return base.map((s) => {
+    const here = bySlot[s.id];
+    if (!here) return { ...s, placed: [] };
+    let available = s.availableCbm;
+    let dest = s.existingDestination;
+    let closed = false;
+    for (const p of here) {
+      const lot = lotById[p.lotId];
+      available = round1(available - containerTotals(lot).cbm);
+      if (lot.destination) dest = lot.destination;
+      else closed = true;
+    }
+    const full = closed || available < 1;
+    return {
+      ...s,
+      status: full ? 'occupied' : 'partial',
+      availableCbm: full ? 0 : available,
+      existingDestination: dest,
+      placed: here,
+    };
+  });
+}
+
 export function statusLabel(slot) {
   switch (slot.status) {
     case 'free':

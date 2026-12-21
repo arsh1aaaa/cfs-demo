@@ -6,6 +6,8 @@
 
 **Built, awaiting review.** The decisions below came from the user walkthrough feedback and the follow-up discussion (2026-12-21). The demo script is in `README.md`.
 
+> **Superseded in part by Sprint 7 (brief v6).** The grouping rules, lots and data still apply. The batch screens (step 1 flag, plan table, reason trace, reviewer actions, Ask AI) are replaced by the live clerk flow in `07-live-clerk-flow.md`.
+
 ### Implementation notes (decisions made while building; flag any you disagree with)
 - **Final dummy data:**
   - 7 incoming containers, 20 bookings, 9 cargo lots, 4 destinations (Jakarta, Port Klang, Ho Chi Minh, Singapore) and 3 export jobs (EJ-2412-007, -011, -015).

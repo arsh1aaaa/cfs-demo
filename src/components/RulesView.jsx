@@ -26,9 +26,9 @@ const RULES = [
     name: 'Lot fits slot',
     body: (
       <p>
-        Each cargo lot takes one slot that can hold it (by CBM), using the space available after the user's
-        space checks in step 2. Cargo for different final destinations never shares a slot, and cargo with no
-        final destination never goes into a partly filled slot.
+        Each cargo lot takes one slot that can hold it (by CBM), using the latest slot state: the system
+        reading, the clerk's corrections and everything placed so far today. Cargo for different final
+        destinations never shares a slot, and cargo with no final destination never goes into a partly filled slot.
       </p>
     ),
   },
@@ -37,14 +37,14 @@ const RULES = [
     body: (
       <>
         <p>
-          Each area (CB1, 2TR2 …) is held by one <strong>final destination</strong> for the day: cargo already there
+          Each area (CB1, 2TR2 …) is held by one <strong>final destination</strong>: cargo already there
           holds it, and the first lot placed in an unclaimed area claims it. A lot goes, in order of preference:
         </p>
         <ol className="rule-points">
           <li>next to the rest of its <strong>export job</strong>, in an area its destination holds;</li>
           <li>anywhere in an area its destination already holds;</li>
           <li>in an area no destination holds yet;</li>
-          <li>only if nothing else fits, in another destination's area. The plan marks that area as <strong>shared</strong>.</li>
+          <li>only if nothing else fits, in another destination's area. The map marks that area as <strong>shared</strong>.</li>
         </ol>
         <p>
           Transshipment cargo whose export job isn't opened yet still goes to its destination's area, without a job
@@ -59,7 +59,7 @@ const RULES = [
     body: (
       <p>
         Placeholder, <strong>“to be defined with users”</strong>. For now the prototype picks the closest fit
-        (least spare CBM), then the lowest slot id, and labels every placement it decides as a placeholder.
+        (least spare CBM), then the lowest slot id.
       </p>
     ),
   },
@@ -78,7 +78,7 @@ export default function RulesView() {
       <SectionBar title="Active allocation rules" tone="green" right={<span>Read-only</span>} />
       <div className="panel">
         <p className="framing-caption">
-          The rules engine applies these in order to every cargo lot (the bookings of one incoming container that share a final destination and export job). Each placement on the plan names the rule that decided it.
+          When a container starts unstuffing, the rules engine applies these in order to each of its cargo lots (the bookings of one incoming container that share a final destination and export job) and suggests one slot per lot. “Why this slot?” names the rule that decided it.
         </p>
         <ol className="rules-list">
           {RULES.map((r, i) => (

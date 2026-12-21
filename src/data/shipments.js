@@ -1,4 +1,5 @@
-// Next day's shipment data: illustrative dummy bookings, not real.
+// The day's incoming containers: illustrative dummy bookings, not real. When each container
+// arrives and starts unstuffing is scripted in src/data/events.js (Sprint 7).
 //
 // Each incoming container carries a direction ('import' = unstuffing, 'export' = stuffing; used
 // only for the output "surfaces on" note) and an isLCL flag. Each booking carries:
@@ -21,8 +22,8 @@
 //   DEMU1000084  over-height / odd-size booking, so it must go to ODD. Ho Chi Minh, no job yet
 //   DEMU1000048  final destination Singapore: local cargo, so it must go to LC, no export job
 //   DEMU1000053  24.6 CBM, barely fits a 25 CBM slot. Port Klang, EJ-2412-015
-//   DEMU1000069  31.2 CBM, larger than any FREE general slot (no eligible slot, unless the user
-//                corrects CB1-01 to "actually free" in step 2; then it shares Ho Chi Minh's area)
+//   DEMU1000069  Port Klang, no job, 23.0 CBM. (Sprint 7: reduced from 31.2 so the live happy
+//                flow never runs out of space; it takes the last free slot in 2TR3.)
 
 const b = (id, shipper, description, cbm, extra = {}) => ({
   id,
@@ -107,8 +108,8 @@ export const CONTAINERS = [
     isLCL: false,
     bookings: [
       b('BKG-24151', 'Vantage Auto Parts', 'Brake assemblies', 12.4, { ...PKG }),
-      b('BKG-24152', 'Vantage Auto Parts', 'Tyres, stacked', 13.1, { ...PKG }),
-      b('BKG-24153', 'Vantage Auto Parts', 'Filters in cartons', 5.7, { ...PKG }),
+      b('BKG-24152', 'Vantage Auto Parts', 'Tyres, stacked', 8.6, { ...PKG }),
+      b('BKG-24153', 'Vantage Auto Parts', 'Filters in cartons', 2.0, { ...PKG }),
     ],
   },
 ];
