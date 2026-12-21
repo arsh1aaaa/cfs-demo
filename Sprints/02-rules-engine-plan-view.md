@@ -36,7 +36,7 @@ Make step 3 (Generate allocation plan) run a real, ordered rules engine against 
 - Slots corrected in step 2 keep their user-corrected marker.
 - A legend: proposed / free / partly available / occupied / blocked.
 - An "Unallocated / needs attention" list, with reasons.
-- An unconfirmed outgoing-container mapping stays flagged on its container.
+- An unconfirmed outgoing-container mapping stays flagged on its container. (Superseded in Sprint 6: the outgoing container is dropped from planning, and the plan groups lots by destination and export job.)
 - Clicking a container selects it and shows its details (bookings, CBM, flags, slot, reason) in a side panel. The panel has no actions in this sprint.
 
 ## Deferred

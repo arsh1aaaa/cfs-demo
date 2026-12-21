@@ -157,7 +157,7 @@ export default function HomeScreen() {
         <StepCard
           n={3}
           title="Generate allocation plan"
-          description="Run the allocation rules against the confirmed data and corrected space, then propose a location for each container."
+          description="Run the allocation rules against the confirmed data and corrected space, then propose a location for each cargo lot."
           status={steps.generate}
           actionLabel="Generate plan"
           runningLabel="Applying allocation rules…"
@@ -185,14 +185,14 @@ export default function HomeScreen() {
           {plan && (
             <div className="result">
               <p className="summary-line">
-                {state.data.containers.length} containers: {plan.assignments.length} placed
+                {state.data.lots.length} cargo lots from {state.data.containers.length} incoming containers: {plan.assignments.length} placed
                 {plan.unallocated.length > 0
                   ? `, ${plan.unallocated.length} need${plan.unallocated.length === 1 ? 's' : ''} attention`
                   : ', none need attention'}.
               </p>
-              <AssignmentTable containers={state.data.containers} plan={plan} />
+              <AssignmentTable lots={state.data.lots} plan={plan} />
               <p className="hint-line">
-                Rules applied in order: zone eligibility → container fits slot → tie-breaker (placeholder, to be defined with users).
+                Rules applied in order: zone eligibility → lot fits slot → destination &amp; job grouping → tie-breaker (placeholder, to be defined with users).
               </p>
             </div>
           )}

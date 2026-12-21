@@ -12,23 +12,45 @@ const RULES = [
         <ul className="rule-points">
           <li>Long-length cargo → <strong>Long Length Storage (LL)</strong></li>
           <li>Over-height / odd-size cargo → <strong>Odd Size (ODD)</strong></li>
-          <li>Local import cargo → <strong>Local Cargo (LC)</strong></li>
+          <li>Local cargo (final destination Singapore) → <strong>Local Cargo (LC)</strong></li>
           <li>All other cargo → <strong>Cargo Bay (CB)</strong> or <strong>2 Tier Rack (2TR)</strong></li>
         </ul>
         <p>
-          A container with mixed cargo follows its most restrictive booking. Staging, kiosks, high-risk
+          A lot with mixed cargo follows its most restrictive booking. Staging, kiosks, high-risk
           storage and the office are not allocation targets.
         </p>
       </>
     ),
   },
   {
-    name: 'Container fits slot',
+    name: 'Lot fits slot',
     body: (
       <p>
-        Each container takes one slot that can hold its cargo (by CBM), using the space available after
-        the user's space checks in step 2. Import and export cargo never share a slot.
+        Each cargo lot takes one slot that can hold it (by CBM), using the space available after the user's
+        space checks in step 2. Cargo for different final destinations never shares a slot, and cargo with no
+        final destination never goes into a partly filled slot.
       </p>
+    ),
+  },
+  {
+    name: 'Destination & job grouping',
+    body: (
+      <>
+        <p>
+          Each area (CB1, 2TR2 …) is held by one <strong>final destination</strong> for the day: cargo already there
+          holds it, and the first lot placed in an unclaimed area claims it. A lot goes, in order of preference:
+        </p>
+        <ol className="rule-points">
+          <li>next to the rest of its <strong>export job</strong>, in an area its destination holds;</li>
+          <li>anywhere in an area its destination already holds;</li>
+          <li>in an area no destination holds yet;</li>
+          <li>only if nothing else fits, in another destination's area. The plan marks that area as <strong>shared</strong>.</li>
+        </ol>
+        <p>
+          Transshipment cargo whose export job isn't opened yet still goes to its destination's area, without a job
+          group. Cargo with no final destination is placed by cargo type only and never claims an area.
+        </p>
+      </>
     ),
   },
   {
@@ -56,7 +78,7 @@ export default function RulesView() {
       <SectionBar title="Active allocation rules" tone="green" right={<span>Read-only</span>} />
       <div className="panel">
         <p className="framing-caption">
-          The rules engine applies these in order to every container. Each placement on the plan names the rule that decided it.
+          The rules engine applies these in order to every cargo lot (the bookings of one incoming container that share a final destination and export job). Each placement on the plan names the rule that decided it.
         </p>
         <ol className="rules-list">
           {RULES.map((r, i) => (

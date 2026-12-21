@@ -7,50 +7,120 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 // ---------- Shipments ----------
 
+// Final destination 'Singapore' = local cargo (goes to LC, never has an export job). Any other
+// destination = transshipment cargo; if it has no export job, the job hasn't been opened yet.
+export const LOCAL_DESTINATION = 'Singapore';
+export const isLocal = (destination) => destination === LOCAL_DESTINATION;
+
+// Booking-level cargo kind, for step 1 and the panels.
+export function cargoKind(bk) {
+  if (!bk.destination) return 'no-destination';
+  if (isLocal(bk.destination)) return 'local';
+  return bk.exportJob ? 'transshipment-job' : 'transshipment-no-job';
+}
+
 export function containerTotals(container) {
   const cbm = round1(container.bookings.reduce((s, bk) => s + bk.cbm, 0));
   return {
     cbm,
     isLongLength: container.bookings.some((bk) => bk.isLongLength),
     isOddSize: container.bookings.some((bk) => bk.isOddSize),
-    isLocalImport: container.bookings.some((bk) => bk.isLocalImport),
-    hasUnconfirmedMapping: container.bookings.some((bk) => !bk.mappingConfirmed),
+    isLocal: container.bookings.some((bk) => isLocal(bk.destination)),
+    missingDestination: container.bookings.some((bk) => !bk.destination),
   };
+}
+
+// ---------- Cargo lots (the unit the plan allocates) ----------
+//
+// A lot = the bookings of one incoming container that share a final destination and export job.
+// Most containers are one lot; a container with cargo for two destinations becomes two lots,
+// each with its own slot. Lot ids are stable: the container id, plus -A, -B … when it splits.
+export function buildLots(containers) {
+  const lots = [];
+  for (const c of containers) {
+    const groups = [];
+    for (const bk of c.bookings) {
+      const key = `${bk.destination ?? ''}|${bk.exportJob ?? ''}`;
+      let g = groups.find((x) => x.key === key);
+      if (!g) groups.push((g = { key, destination: bk.destination, exportJob: bk.exportJob, bookings: [] }));
+      g.bookings.push(bk);
+    }
+    groups.forEach((g, i) => {
+      lots.push({
+        id: groups.length > 1 ? `${c.id}-${String.fromCharCode(65 + i)}` : c.id,
+        containerId: c.id,
+        direction: c.direction,
+        isLCL: c.isLCL,
+        destination: g.destination ?? null,
+        exportJob: g.exportJob ?? null,
+        splitFrom: groups.length > 1 ? groups.length : 0,
+        bookings: g.bookings,
+      });
+    });
+  }
+  return lots;
+}
+
+// How a lot is named. A location is labelled by export job and destination; the incoming
+// container is only ever secondary ("Unstuffed from …").
+export function lotLabel(lot) {
+  if (!lot.destination) return 'Destination not set';
+  if (isLocal(lot.destination)) return `${lot.destination} · local cargo`;
+  return lot.exportJob ? `${lot.exportJob} · ${lot.destination}` : `${lot.destination} · export job not opened`;
+}
+
+// Two short lines for a map slot.
+export function lotTags(lot) {
+  if (!lot.destination) return ['Destination', 'not set'];
+  if (isLocal(lot.destination)) return [lot.destination, 'Local cargo'];
+  return lot.exportJob ? [lot.exportJob, lot.destination] : [lot.destination, 'Job not opened'];
+}
+
+// In sentences: the label, plus the incoming container so two lots with the same label
+// (e.g. one export job unstuffed from two containers) can be told apart.
+export function lotName(lot) {
+  return `${lotLabel(lot)} (from ${lot.containerId})`;
 }
 
 export function shipmentSummary(containers) {
   const bookings = containers.flatMap((c) => c.bookings);
+  const lots = buildLots(containers);
+  const destinations = [...new Set(bookings.map((bk) => bk.destination).filter(Boolean))];
   return {
     bookingCount: bookings.length,
     containerCount: containers.length,
+    lotCount: lots.length,
     lclCount: containers.filter((c) => c.isLCL).length,
+    destinations,
+    exportJobs: [...new Set(bookings.map((bk) => bk.exportJob).filter(Boolean))],
+    jobNotOpenedCount: bookings.filter((bk) => cargoKind(bk) === 'transshipment-no-job').length,
+    localCount: bookings.filter((bk) => cargoKind(bk) === 'local').length,
     longLengthCount: bookings.filter((bk) => bk.isLongLength).length,
     oddSizeCount: bookings.filter((bk) => bk.isOddSize).length,
-    localImportContainerCount: containers.filter((c) => c.bookings.some((bk) => bk.isLocalImport)).length,
-    unconfirmedMappingCount: bookings.filter((bk) => !bk.mappingConfirmed).length,
+    noDestinationCount: bookings.filter((bk) => !bk.destination).length,
     totalCbm: round1(bookings.reduce((s, bk) => s + bk.cbm, 0)),
   };
 }
 
 export function summarySentence(s) {
   const flags = [];
-  if (s.lclCount) flags.push(`${s.lclCount} flagged LCL`);
+  flags.push(`${plural(s.exportJobs.length, 'export job')} opened`);
   if (s.longLengthCount) flags.push(`${s.longLengthCount} long-length`);
   if (s.oddSizeCount) flags.push(`${s.oddSizeCount} odd-size`);
-  if (s.unconfirmedMappingCount)
-    flags.push(`${s.unconfirmedMappingCount} with an unconfirmed outgoing-container mapping`);
-  const head = `${plural(s.bookingCount, 'booking')} across ${plural(s.containerCount, 'container')}`;
-  return flags.length ? `${head} — ${flags.join(', ')}.` : `${head}.`;
+  if (s.noDestinationCount) flags.push(`${plural(s.noDestinationCount, 'booking')} with no final destination`);
+  const head = `${plural(s.bookingCount, 'booking')} from ${plural(s.containerCount, 'incoming container')}, for ${plural(s.destinations.length, 'destination')}`;
+  return `${head}: ${flags.join(', ')}.`;
 }
 
-// Data-quality flags the user must acknowledge in step 1.
+// Data-quality flags the user must acknowledge in step 1. Only a missing final destination is
+// flagged: it is what the plan groups by. A missing export job is normal the day before.
 export function dataFlags(containers) {
   return containers.flatMap((c) =>
     c.bookings
-      .filter((bk) => !bk.mappingConfirmed)
+      .filter((bk) => !bk.destination)
       .map((bk) => ({
-        id: `mapping-${bk.id}`,
-        text: `${bk.id} (in ${c.id}) has no confirmed outgoing-container mapping.`,
+        id: `nodest-${bk.id}`,
+        text: `${bk.id} (unstuffed from ${c.id}) has no final destination. It will be placed by cargo type only, outside any destination's area grouping.`,
       }))
   );
 }
@@ -99,13 +169,15 @@ export function effectiveSlots(slots, corrections) {
     if (!c) return { ...s, corrected: false };
     const availableCbm =
       c.type === 'free' ? s.maxCbm : c.type === 'partial' ? c.availableCbm : 0;
+    // Cargo the system already knew about stays (and keeps its destination) unless the user says
+    // the slot is actually free. Cargo the user reports in a slot the system read as free is of
+    // unknown destination.
+    const hadCargo = s.status === 'occupied' || s.status === 'partial';
     return {
       ...s,
       status: c.type,
       availableCbm,
-      // The user doesn't tell us what direction the leftover cargo is, so only keep the
-      // system's value when it was already partly occupied.
-      existingDirection: c.type === 'partial' && s.status === 'partial' ? s.existingDirection : null,
+      existingDestination: c.type !== 'free' && hadCargo ? s.existingDestination : null,
       corrected: true,
       correction: c,
       system: { status: s.status, availableCbm: s.availableCbm },
@@ -118,9 +190,9 @@ export function statusLabel(slot) {
     case 'free':
       return 'Free';
     case 'partial':
-      return `Partly available (${slot.availableCbm} CBM free${slot.existingDirection ? `, holds ${slot.existingDirection} cargo` : ''})`;
+      return `Partly available (${slot.availableCbm} CBM free${slot.existingDestination ? `, holds ${slot.existingDestination} cargo` : ''})`;
     case 'occupied':
-      return 'Occupied';
+      return slot.existingDestination ? `Occupied (${slot.existingDestination} cargo)` : 'Occupied';
     case 'blocked':
       return 'Blocked';
     default:

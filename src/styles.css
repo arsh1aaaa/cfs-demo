@@ -512,3 +512,27 @@ button { font: inherit; }
 .hold-box .link-btn { align-self: flex-start; }
 .hold-list { display: flex; flex-direction: column; gap: 6px; }
 .hold-item { text-align: left; font: inherit; background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 6px 9px; cursor: pointer; color: var(--text); }
+
+/* ---- Sprint 6: destination & export-job grouping ---- */
+.floorplan .slot-cont2 { fill: #1f3f8f; }
+.floorplan .slot.st-approved .slot-cont2 { fill: #14532d; }
+.floorplan .area-dest { pointer-events: auto; }
+.floorplan .area-dest text { fill: #fff; font-weight: 700; letter-spacing: 0.02em; pointer-events: none; }
+.floorplan .area-dest.shared rect { stroke: #fff; stroke-width: 0.12; }
+.floorplan .job-group { pointer-events: none; }
+.floorplan .job-outline { fill: none; stroke: #1f2937; stroke-width: 0.32; stroke-dasharray: 0.9 0.45; }
+.floorplan .job-group.split .job-outline { stroke: #c0392b; }
+.floorplan .job-tag { fill: #1f2937; }
+.floorplan .job-group.split .job-tag { fill: #c0392b; }
+.floorplan .job-tag-text { fill: #fff; font-weight: 700; }
+.lg-job { background: #fff; border: 1.5px dashed #1f2937 !important; }
+.legend-dests { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.dest-chip { color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; white-space: nowrap; }
+.pick-tier { font-size: 11px; }
+.flag-dest { background: #eef2f7; color: #334155; border: 1px solid #cbd5e1; }
+.flag-shared { background: #fdecd6; color: #b35a00; border: 1px solid #f3c58f; }
+.flag-job { background: #1f2937; color: #fff; border: 1px solid #1f2937; }
+.sub-dim { display: block; font-size: 11px; color: var(--text-dim); font-weight: 400; }
+.floorplan .band-shared { fill: #e07a00; }
+.floorplan .area-shared-outline { fill: none; stroke: #e07a00; stroke-width: 0.4; stroke-dasharray: 1 0.5; pointer-events: none; }
+.dest-chip + .dest-chip, .dest-chip + .flag, .flag-job + .flag-job { margin-left: 4px; }

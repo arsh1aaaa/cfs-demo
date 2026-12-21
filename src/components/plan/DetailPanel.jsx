@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { ZONE_TYPES } from '../../data/layout.js';
-import { statusLabel } from '../../data/derive.js';
+import { statusLabel, isLocal } from '../../data/derive.js';
 import { TIEBREAKER_NOTE, HOLD_REASONS } from '../../engine/rules.js';
 import { IconWarn, IconCheck, IconSpark } from '../Icons.jsx';
+import { JobCell, DestCell } from './AssignmentTable.jsx';
 
-// Right-hand panel of the Plan view: slot details, or the Reviewer panel for a container
-// (details + Approve / Manual reassign).
+// Right-hand panel of the Plan view: slot details, or the Reviewer panel for a cargo lot
+// (details + Approve / Manual reassign / Hold / Ask AI). A lot is named by export job and
+// destination; the incoming container is shown as "Unstuffed from".
 export default function DetailPanel({
-  sel, slots, containerById, profileById, assignmentByContainer, unallocated,
+  sel, slots, lotById, profileById, assignmentByLot, unallocated,
   reassign, pick, eligible, handlers, noSpace,
 }) {
   if (!sel) {
@@ -15,7 +17,7 @@ export default function DetailPanel({
       <aside className="side-panel side-panel-empty">
         <div className="side-panel-head"><span>Reviewer</span></div>
         <div className="side-panel-body">
-          <p className="dim">Select a container or a slot on the map to see where it was placed and why, then approve it or move it.</p>
+          <p className="dim">Select a lot or a slot on the map to see where it was placed and why, then approve it or move it.</p>
         </div>
       </aside>
     );
@@ -36,24 +38,24 @@ export default function DetailPanel({
             <dt>Status</dt><dd>{statusLabel(s)}</dd>
             {s.corrected && (<><dt>Corrected</dt><dd className="corrected-text">{s.correction.reason}</dd></>)}
           </dl>
-          <p className="muted-note">No container proposed for this slot.</p>
+          <p className="muted-note">No lot proposed for this slot.</p>
         </div>
       </aside>
     );
   }
 
-  const c = containerById[sel.id];
+  const c = lotById[sel.id];
   const p = profileById[sel.id];
-  const a = assignmentByContainer[sel.id];
-  const u = unallocated.find((x) => x.containerId === sel.id);
-  const busy = reassign && reassign.containerId === c.id;
+  const a = assignmentByLot[sel.id];
+  const u = unallocated.find((x) => x.lotId === sel.id);
+  const busy = reassign && reassign.lotId === c.id;
   const held = u?.held && noSpace ? u.held : null;
   const canHold = noSpace && !held && (!a || a.slotIssue);
 
   return (
     <aside className="side-panel">
       <div className="side-panel-head">
-        <span>Reviewer · {c.id}</span>
+        <span>Reviewer · {p.tag}</span>
         <button className="icon-btn" onClick={handlers.onClose} aria-label="Close">×</button>
       </div>
       <div className="side-panel-body">
@@ -66,18 +68,24 @@ export default function DetailPanel({
                 : <span className="status-pill proposed">Proposed</span>
             ) : <span className="status-pill pending">{held ? 'On hold' : 'Not placed'}</span>}
           </dd>
-          <dt>Direction</dt><dd><span className={`dir dir-${c.direction}`}>{c.direction}</span></dd>
-          <dt>Type</dt><dd>{c.isLCL ? `LCL, ${c.bookings.length} bookings in one slot` : `Full container, ${c.bookings.length} bookings`}</dd>
+          <dt>Export job</dt><dd><JobCell p={p} /></dd>
+          <dt>Destination</dt><dd><DestCell p={p} /></dd>
+          <dt>Unstuffed from</dt>
+          <dd>
+            {c.containerId}{c.isLCL ? ' (LCL)' : ''}
+            {c.splitFrom > 0 && <span className="sub-dim">Its cargo splits into {c.splitFrom} lots by destination / job; this is one of them.</span>}
+          </dd>
+          <dt>Bookings</dt><dd>{c.bookings.length} in one slot</dd>
           <dt>Cargo</dt><dd>{p.label}</dd>
           <dt>Total</dt><dd>{p.cbm.toFixed(1)} CBM</dd>
-          {a && (<><dt>Slot</dt><dd><strong>{a.slotId}</strong> · {ZONE_TYPES[a.zone].label}</dd></>)}
+          {a && (<><dt>Slot</dt><dd><strong>{a.slotId}</strong> · {ZONE_TYPES[a.zone].label}{a.shared && <span className="flag flag-shared">Shared area</span>}</dd></>)}
         </dl>
 
         {/* ---- Reviewer actions ---- */}
         <div className="actions">
           <div className="form-title">Reviewer actions</div>
           {busy ? (
-            <ReassignPicker container={c} assignment={a} reassign={reassign} pick={pick} eligible={eligible} handlers={handlers} />
+            <ReassignPicker lot={c} profile={p} profileById={profileById} assignment={a} reassign={reassign} pick={pick} eligible={eligible} handlers={handlers} />
           ) : (
             <>
               {a && a.status === 'proposed' && !a.slotIssue && (
@@ -86,7 +94,7 @@ export default function DetailPanel({
                     <IconCheck size={14} /> Approve
                   </button>
                   {handlers.nextToReview(c.id) && (
-                    <button className="btn btn-primary" onClick={() => handlers.onApproveNext(c.id)} title="Approve, then open the next container that needs review">
+                    <button className="btn btn-primary" onClick={() => handlers.onApproveNext(c.id)} title="Approve, then open the next lot that needs review">
                       Approve &amp; next →
                     </button>
                   )}
@@ -111,7 +119,7 @@ export default function DetailPanel({
               )}
               <button className="btn btn-block" onClick={() => handlers.onStartReassign(c.id)}>Manual reassign</button>
               <button className="btn btn-block btn-ai" onClick={() => handlers.onAskAI(c.id)}>
-                <IconSpark size={13} /> Ask AI about this container
+                <IconSpark size={13} /> Ask AI about this lot
               </button>
               {!a && !noSpace && (
                 <p className="muted-note">
@@ -124,7 +132,7 @@ export default function DetailPanel({
                   No free slot can take it. Put it on hold, or correct the space in step 2 if the reading is wrong.
                 </p>
               )}
-              {canHold && <HoldForm key={c.id} containerId={c.id} handlers={handlers} />}
+              {canHold && <HoldForm key={c.id} lotId={c.id} handlers={handlers} />}
               {held && (
                 <div className="hold-box">
                   <div className="form-title">On hold: no space</div>
@@ -151,10 +159,10 @@ export default function DetailPanel({
             <div><strong>{u.displaced ? 'Displaced.' : 'No eligible slot.'}</strong> {u.reason}</div>
           </div>
         )}
-        {p.hasUnconfirmedMapping && (
+        {!p.destination && (
           <div className="callout callout-warn">
             <IconWarn size={16} />
-            <div>Contains a booking with an unconfirmed outgoing-container mapping.</div>
+            <div>No final destination on the import booking (flagged in step 1). Placed by cargo type only; it doesn't hold an area.</div>
           </div>
         )}
 
@@ -169,8 +177,8 @@ export default function DetailPanel({
                   <td>
                     {b.isLongLength && <span className="flag flag-over">Long-length</span>}
                     {b.isOddSize && <span className="flag flag-over">Odd-size</span>}
-                    {b.isLocalImport && <span className="flag flag-local">Local import</span>}
-                    {!b.mappingConfirmed && <span className="flag flag-warn">⚠</span>}
+                    {isLocal(b.destination) && <span className="flag flag-local">Local</span>}
+                    {!b.destination && <span className="flag flag-warn">⚠ No dest.</span>}
                   </td>
                 </tr>
               ))}
@@ -183,7 +191,7 @@ export default function DetailPanel({
   );
 }
 
-function HoldForm({ containerId, handlers }) {
+function HoldForm({ lotId, handlers }) {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const noteNeeded = reason === 'Other';
@@ -202,10 +210,10 @@ function HoldForm({ containerId, handlers }) {
         <span>Note {noteNeeded ? <b className="req">*</b> : <i className="dim">(optional)</i>}</span>
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {handlers.holdRecords(containerId) && (
+      {handlers.holdRecords(lotId) && (
         <p className="muted-note">Everything else is approved, so holding this one records the plan.</p>
       )}
-      <button className="btn btn-block" disabled={!ok} onClick={() => handlers.onHold(containerId, reason, note.trim())}>
+      <button className="btn btn-block" disabled={!ok} onClick={() => handlers.onHold(lotId, reason, note.trim())}>
         Put on hold
       </button>
     </div>
@@ -213,8 +221,13 @@ function HoldForm({ containerId, handlers }) {
 }
 
 // mode 'reassign' (Plan view) or 'overwrite' (recorded plan). In overwrite mode a conflicting
-// slot is shown but can't be confirmed: a recorded plan never leaves a container without a slot.
-export function ReassignPicker({ container, assignment, reassign, eligible, handlers, mode = 'reassign' }) {
+// slot is shown but can't be confirmed: a recorded plan never leaves a lot without a slot.
+// Rule 3 (destination & job grouping) is shown as advice: moving into another destination's area
+// or away from the rest of the export job is allowed, with a warning.
+const TIER_NOTE = { 0: 'next to its job', 1: 'destination area', 2: 'unclaimed area', 3: 'shared area' };
+
+export function ReassignPicker({ lot, profile, profileById, assignment, reassign, eligible, handlers, mode = 'reassign' }) {
+  const nm = (id) => profileById[id]?.name ?? id;
   const target = reassign.pending ? eligible.find((e) => e.slot.id === reassign.pending) : null;
   const overwrite = mode === 'overwrite';
 
@@ -222,7 +235,8 @@ export function ReassignPicker({ container, assignment, reassign, eligible, hand
     <div className="picker">
       <p className="picker-help">
         Pick a highlighted slot on the map, or from the list. Greyed-out slots can't hold this
-        container: click one to see why. Staging, kiosks, high-risk storage and the office are never
+        lot: click one to see why. Slots in its destination's area, and next to the rest of its export
+        job, are listed first. Staging, kiosks, high-risk storage and the office are never
         allocation targets.
       </p>
 
@@ -235,24 +249,32 @@ export function ReassignPicker({ container, assignment, reassign, eligible, hand
 
       {target ? (
         <div className="confirm-box">
-          <div className="form-title">{overwrite ? `Overwrite ${container.id}: move to ${target.slot.id}?` : `Move ${container.id} to ${target.slot.id}?`}</div>
+          <div className="form-title">{overwrite ? `Overwrite: move ${profile.tag} to ${target.slot.id}?` : `Move ${profile.tag} to ${target.slot.id}?`}</div>
           <dl className="kv">
             <dt>Zone</dt><dd>{ZONE_TYPES[target.slot.zone].label}</dd>
-            <dt>Space</dt><dd>{container.bookings.reduce((n, b) => n + b.cbm, 0).toFixed(1)} of {target.slot.availableCbm} CBM available</dd>
+            <dt>Space</dt><dd>{profile.cbm.toFixed(1)} of {target.slot.availableCbm} CBM available</dd>
           </dl>
+          {target.warnings?.length > 0 && (
+            <div className="callout callout-warn">
+              <IconWarn size={16} />
+              <div>
+                <strong>Allowed, but against the grouping rule.</strong> {target.warnings.join(' ')}
+              </div>
+            </div>
+          )}
           {target.conflict && (
             <div className="callout callout-warn">
               <IconWarn size={16} />
               {overwrite ? (
                 <div>
-                  <strong>Conflict.</strong> {target.slot.id} holds <strong>{target.conflict.containerId}</strong> in the
+                  <strong>Conflict.</strong> {target.slot.id} holds <strong>{nm(target.conflict.lotId)}</strong> in the
                   recorded plan. Overwriting here would leave it without a slot, so it isn't allowed. Overwrite{' '}
-                  {target.conflict.containerId} to another slot first, or choose a free slot.
+                  that lot to another slot first, or choose a free slot.
                 </div>
               ) : (
                 <div>
-                  <strong>Conflict.</strong> {target.slot.id} currently holds <strong>{target.conflict.containerId}</strong>{' '}
-                  ({target.conflict.status}). Moving {container.id} there will displace it to Needs attention
+                  <strong>Conflict.</strong> {target.slot.id} currently holds <strong>{nm(target.conflict.lotId)}</strong>{' '}
+                  ({target.conflict.status}). Moving {profile.tag} there will displace it to Needs attention
                   {target.conflict.status === 'approved' ? ' and remove its approval' : ''}.
                 </div>
               )}
@@ -261,16 +283,16 @@ export function ReassignPicker({ container, assignment, reassign, eligible, hand
           {overwrite ? (
             <p className="muted-note">It stays approved and the plan stays recorded. The row and slot are marked “Manually overwritten”.</p>
           ) : assignment?.status === 'approved' && (
-            <p className="muted-note">Moving resets this container to proposed: the new slot needs approving.</p>
+            <p className="muted-note">Moving resets this lot to proposed: the new slot needs approving.</p>
           )}
           <button
             className="btn btn-primary btn-block"
             disabled={overwrite && !!target.conflict}
-            onClick={() => handlers.onConfirmMove(container.id, target.slot.id)}
+            onClick={() => handlers.onConfirmMove(lot.id, target.slot.id)}
           >
             {overwrite
               ? 'Confirm overwrite'
-              : target.conflict ? `Confirm and displace ${target.conflict.containerId}` : 'Confirm move'}
+              : target.conflict ? `Confirm and displace ${profileById[target.conflict.lotId]?.tag ?? 'it'}` : 'Confirm move'}
           </button>
           <button className="btn btn-block" onClick={() => handlers.onPickSlot(null)}>Choose another slot</button>
         </div>
@@ -282,16 +304,16 @@ export function ReassignPicker({ container, assignment, reassign, eligible, hand
           {eligible.length === 0 ? (
             <p className="muted-note">
               {overwrite
-                ? 'No other slot can hold this container right now.'
-                : 'No slot can take this container right now. Cancel and use “Hold: no space”, or correct the space in step 2 (Verify space) if a reading is wrong, which regenerates the plan.'}
+                ? 'No other slot can hold this lot right now.'
+                : 'No slot can take this lot right now. Cancel and use “Hold: no space”, or correct the space in step 2 (Verify space) if a reading is wrong, which regenerates the plan.'}
             </p>
           ) : (
             <div className="eligible-list">
-              {eligible.map(({ slot, conflict }) => (
+              {eligible.map(({ slot, conflict, tier }) => (
                 <button key={slot.id} className={`eligible-item ${conflict ? 'swap' : ''}`} onClick={() => handlers.onPickSlot(slot.id)}>
                   <strong>{slot.id}</strong>
-                  <span className="dim"> · {slot.zone} · {slot.availableCbm} CBM</span>
-                  {conflict && <span className="flag flag-warn">{overwrite ? `holds ${conflict.containerId}` : `displaces ${conflict.containerId}`}</span>}
+                  <span className="dim"> · {slot.zone} · {slot.availableCbm} CBM{tier != null ? ` · ${TIER_NOTE[tier]}` : ''}</span>
+                  {conflict && <span className="flag flag-warn">{overwrite ? `holds ${profileById[conflict.lotId]?.tag}` : `displaces ${profileById[conflict.lotId]?.tag}`}</span>}
                 </button>
               ))}
             </div>

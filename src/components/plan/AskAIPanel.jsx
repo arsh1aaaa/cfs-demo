@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppState } from '../../state/AppState.jsx';
-import { containerProfile, slotEligibility } from '../../engine/rules.js';
+import { lotProfile, slotEligibility } from '../../engine/rules.js';
 import { respond, promptChips } from '../../ai/respond.js';
+import { lotName, lotLabel } from '../../data/derive.js';
 import { IconSpark, IconSend, IconCheck } from '../Icons.jsx';
 
 // Plan-level "Ask AI" box (Sprint 4). Simulated: see src/ai/. The reviewer describes a problem in
@@ -14,23 +15,23 @@ const STAGE_MS = [600, 1500]; // understood → checking → suggestion
 const defaultCard = { status: 'open', chosen: 0, showAlts: false };
 
 // Can this card's chosen option still be applied to the current plan? Returns a message if not.
-export function cardProblem(card, chosen, plan, containers) {
-  const a = plan.assignments.find((x) => x.containerId === card.containerId);
+export function cardProblem(card, chosen, plan, lots) {
+  const a = plan.assignments.find((x) => x.lotId === card.lotId);
   const current = a?.slotId ?? null;
-  if (current !== card.fromSlotId) return `${card.containerId} has moved since this suggestion (now ${current ?? 'not placed'}). Ask again for a fresh one.`;
+  if (current !== card.fromSlotId) return `${card.tag} has moved since this suggestion (now ${current ?? 'not placed'}). Ask again for a fresh one.`;
   const opt = card.options[chosen];
   if (!opt) return null;
   const holder = plan.assignments.find((x) => x.slotId === opt.slotId);
-  if (holder && holder.containerId !== card.containerId) return `${opt.slotId} has since been given to ${holder.containerId}. Pick an alternative or ask again.`;
+  if (holder && holder.lotId !== card.lotId) return `${opt.slotId} has since been given to ${lotName(lots.find((l) => l.id === holder.lotId))}. Pick an alternative or ask again.`;
   const slot = plan.slots.find((s) => s.id === opt.slotId);
-  const profile = containerProfile(containers.find((c) => c.id === card.containerId));
+  const profile = lotProfile(lots.find((c) => c.id === card.lotId));
   const e = slotEligibility(profile, slot, undefined);
   if (!e.ok) return `${opt.slotId} can no longer take it: ${e.why.charAt(0).toLowerCase()}${e.why.slice(1)}. Pick an alternative or ask again.`;
   return null;
 }
 
 // The map overlay for the focused card (or focused info response).
-export function overlayFor(ai, focusedId, plan, containers) {
+export function overlayFor(ai, focusedId, plan, lots) {
   if (!focusedId) return null;
   for (const entry of ai.entries) {
     if (entry.stage < 2) continue;
@@ -41,7 +42,7 @@ export function overlayFor(ai, focusedId, plan, containers) {
     const st = { ...defaultCard, ...ai.cards[card.id] };
     if (st.status !== 'open') return null;
     const opt = card.options[st.chosen];
-    const ok = opt && !cardProblem(card, st.chosen, plan, containers);
+    const ok = opt && !cardProblem(card, st.chosen, plan, lots);
     return {
       from: card.fromSlotId,
       to: ok ? opt.slotId : null,
@@ -52,9 +53,10 @@ export function overlayFor(ai, focusedId, plan, containers) {
   return null;
 }
 
-export default function AskAIPanel({ context, setContext, focusedId, setFocusedId, inputRef, onAccept, onManual, onOpenContainer }) {
+export default function AskAIPanel({ context, setContext, focusedId, setFocusedId, inputRef, onAccept, onManual, onOpenLot }) {
   const { state, dispatch } = useAppState();
   const { ai, plan, data } = state;
+  const tagOf = (id) => lotLabel(data.lots.find((l) => l.id === id));
   const [text, setText] = useState('');
   const timers = useRef([]);
   const convoRef = useRef(null);
@@ -108,7 +110,7 @@ export default function AskAIPanel({ context, setContext, focusedId, setFocusedI
       <div className="ai-head">
         <span className="ai-title"><IconSpark size={15} /> Ask AI</span>
         <span className="ai-sub">
-          Describe a problem on the floor in your own words: a slot, an area or a container. The AI reads it, the rules engine checks what's allowed, and you decide.
+          Describe a problem on the floor in your own words: a slot, an area, an export job or an incoming container. The AI reads it, the rules engine checks what's allowed, and you decide.
         </span>
       </div>
 
@@ -117,13 +119,13 @@ export default function AskAIPanel({ context, setContext, focusedId, setFocusedI
           {ai.entries.map((entry) => (
             <div key={entry.id} className="ai-turn">
               <div className="ai-user">
-                {entry.context && <span className="ai-ctx-tag">{entry.context.refine ? 'Refining' : 'About'} {entry.context.containerId}</span>}
+                {entry.context && <span className="ai-ctx-tag">{entry.context.refine ? 'Refining' : 'About'} {tagOf(entry.context.lotId)}</span>}
                 {entry.message}
               </div>
               <Reply
                 entry={entry}
                 plan={plan}
-                containers={data.containers}
+                lots={data.lots}
                 cardState={cardState}
                 focusedId={focusedId}
                 onFocus={setFocusedId}
@@ -142,14 +144,14 @@ export default function AskAIPanel({ context, setContext, focusedId, setFocusedI
                   },
                   dismiss: (card) => { setCard(card.id, { status: 'dismissed' }); focusNext(entry, card.id); },
                   refine: (card) => {
-                    const prev = entry.context?.refine && entry.context.containerId === card.containerId ? entry.context.exclude : [];
-                    setContext({ containerId: card.containerId, refine: true, exclude: [...new Set([...prev, ...card.options.map((o) => o.slotId)])] });
+                    const prev = entry.context?.refine && entry.context.lotId === card.lotId ? entry.context.exclude : [];
+                    setContext({ lotId: card.lotId, refine: true, exclude: [...new Set([...prev, ...card.options.map((o) => o.slotId)])] });
                     setCard(card.id, { status: 'refined' });
                     focusNext(entry, card.id);
                     inputRef.current?.focus();
                   },
-                  manual: (card) => onManual(card.containerId),
-                  open: (card) => onOpenContainer(card.containerId),
+                  manual: (card) => onManual(card.lotId),
+                  open: (card) => onOpenLot(card.lotId),
                 }}
               />
             </div>
@@ -166,8 +168,8 @@ export default function AskAIPanel({ context, setContext, focusedId, setFocusedI
       >
         {context && (
           <span className="ai-ctx-tag">
-            {context.refine ? 'Refining' : 'About'} {context.containerId}
-            <button type="button" className="ai-ctx-x" onClick={() => setContext(null)} aria-label="Clear container">×</button>
+            {context.refine ? 'Refining' : 'About'} {tagOf(context.lotId)}
+            <button type="button" className="ai-ctx-x" onClick={() => setContext(null)} aria-label="Clear lot">×</button>
           </span>
         )}
         <input
@@ -178,8 +180,8 @@ export default function AskAIPanel({ context, setContext, focusedId, setFocusedI
             context
               ? context.refine
                 ? `What should change? e.g. "closer to the dock", "not in CB", "somewhere else"`
-                : `What's the issue with ${context.containerId}? e.g. "needs to be closer to the dock"`
-              : 'e.g. "CB2-03 is wet" or "forklift is down at 2TR2"'
+                : `What's the issue with ${tagOf(context.lotId)}? e.g. "needs to be closer to the dock"`
+              : 'e.g. "CB2-03 is wet", "forklift is down at 2TR2" or "EJ-2412-007 closer to the dock"'
           }
           aria-label="Ask AI"
         />
@@ -197,7 +199,7 @@ export default function AskAIPanel({ context, setContext, focusedId, setFocusedI
   );
 }
 
-function Reply({ entry, plan, containers, cardState, focusedId, onFocus, chips, onChip, busy, actions }) {
+function Reply({ entry, plan, lots, cardState, focusedId, onFocus, chips, onChip, busy, actions }) {
   const r = entry.response;
 
   if (entry.stage === 0) {
@@ -251,7 +253,7 @@ function Reply({ entry, plan, containers, cardState, focusedId, onFocus, chips, 
 
   return (
     <div className="ai-reply">
-      {multi && <div className="ai-card ai-shared">{understood}<div className="ai-text dim">One card per affected container, each accepted separately.</div></div>}
+      {multi && <div className="ai-card ai-shared">{understood}<div className="ai-text dim">One card per affected lot, each accepted separately.</div></div>}
       <div className={multi ? 'ai-card-grid' : ''}>
         {r.cards.map((card) => (
           <SuggestionCard
@@ -259,7 +261,7 @@ function Reply({ entry, plan, containers, cardState, focusedId, onFocus, chips, 
             card={card}
             st={cardState(card.id)}
             understood={multi ? null : understood}
-            problem={cardProblem(card, cardState(card.id).chosen, plan, containers)}
+            problem={cardProblem(card, cardState(card.id).chosen, plan, lots)}
             focused={focusedId === card.id}
             onFocus={() => onFocus(card.id)}
             actions={actions}
@@ -275,7 +277,7 @@ function SuggestionCard({ card, st, understood, problem, focused, onFocus, actio
   const opt = card.options[st.chosen];
   const head = (
     <div className="ai-card-head">
-      Suggestion for <strong>{card.containerId}</strong>
+      Suggestion for <strong>{card.tag}</strong> <span className="dim">· from {card.containerId}</span>
       {card.position && <span className="dim"> · {card.position}</span>}
     </div>
   );
@@ -284,7 +286,7 @@ function SuggestionCard({ card, st, understood, problem, focused, onFocus, actio
     return (
       <div className="ai-card done">
         {head}
-        <p className="ai-done"><IconCheck size={13} /> Accepted. {card.containerId} moved {card.fromSlotId ? `${card.fromSlotId} → ` : 'to '}<strong>{st.acceptedSlot}</strong>. It's back to proposed: approve it in the Reviewer panel.</p>
+        <p className="ai-done"><IconCheck size={13} /> Accepted. {card.tag} moved {card.fromSlotId ? `${card.fromSlotId} → ` : 'to '}<strong>{st.acceptedSlot}</strong>. It's back to proposed: approve it in the Reviewer panel.</p>
         <button className="link-btn" onClick={() => actions.open(card)}>Open in Reviewer</button>
         {sim}
       </div>
@@ -306,7 +308,7 @@ function SuggestionCard({ card, st, understood, problem, focused, onFocus, actio
       {understood ?? (
         <div className="ai-section">
           <div className="ai-label">What I understood</div>
-          <ul><li>{card.containerId} is planned in {card.fromSlotId}, which can't be used now.</li></ul>
+          <ul><li>{card.tag} is planned in {card.fromSlotId}, which can't be used now.</li></ul>
         </div>
       )}
       <div className="ai-section">
@@ -335,7 +337,7 @@ function SuggestionCard({ card, st, understood, problem, focused, onFocus, actio
               <strong className="ai-to">{opt.slotId}</strong>
             </div>
             <p className="ai-text">{opt.text}.</p>
-            <p className="ai-pass"><IconCheck size={12} /> Passed the rules check: zone, fits slot, no import/export mix. Doesn't displace any container.</p>
+            <p className="ai-pass"><IconCheck size={12} /> Passed the rules check: zone, fits slot, no other destination's cargo in the slot. Doesn't displace any lot.</p>
             {st.showAlts && card.options.length > 1 && (
               <div className="ai-alts" onClick={(e) => e.stopPropagation()}>
                 {card.options.map((o, i) => (

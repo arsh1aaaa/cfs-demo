@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useReducer } from 'react';
 import { AREAS, SLOTS, DOCK, BUILDING } from '../data/layout.js';
 import { CONTAINERS } from '../data/shipments.js';
-import { effectiveSlots } from '../data/derive.js';
-import { generatePlan, containerProfile, slotEligibility, chosenSlotReason, freeSlotsFor } from '../engine/rules.js';
+import { effectiveSlots, buildLots, lotName } from '../data/derive.js';
+import { generatePlan, lotProfile, slotEligibility, chosenSlotReason, freeSlotsFor, planGrouping } from '../engine/rules.js';
 
 // In-memory only: reloading the page resets the demo.
 //
@@ -15,7 +15,9 @@ import { generatePlan, containerProfile, slotEligibility, chosenSlotReason, free
 
 const initialState = {
   view: 'home',
-  data: { building: BUILDING, areas: AREAS, slots: SLOTS, dock: DOCK, containers: CONTAINERS },
+  // containers = the raw step-1 booking data; lots = what the plan allocates (brief v5: the
+  // bookings of one incoming container that share a final destination and export job).
+  data: { building: BUILDING, areas: AREAS, slots: SLOTS, dock: DOCK, containers: CONTAINERS, lots: buildLots(CONTAINERS) },
   steps: { retrieve: 'ready', verify: 'locked', generate: 'locked' },
   acknowledgedFlags: [],
   // Step-2 corrections, keyed by slot id. One active correction per slot.
@@ -32,34 +34,37 @@ const initialState = {
 
 const emptyAi = { entries: [], cards: {} };
 
+const profilesOf = (lots) => Object.fromEntries(lots.map((l) => [l.id, lotProfile(l)]));
+const nameOf = (lots, id) => lotName(lots.find((l) => l.id === id));
+
 // What stands between the plan and the Approved state. The plan is Approved only when every
-// container is either individually approved or validly on "Hold: no space", and none is in a slot
-// reported unavailable. A hold counts only while no free slot can take the container.
-export function planApprovalBlockers(plan, containers) {
-  const byContainer = Object.fromEntries(plan.assignments.map((a) => [a.containerId, a]));
-  const entry = Object.fromEntries(plan.unallocated.map((u) => [u.containerId, u]));
-  const noSpace = (c) => freeSlotsFor(containerProfile(c), plan).length === 0;
+// lot is either individually approved or validly on "Hold: no space", and none is in a slot
+// reported unavailable. A hold counts only while no free slot can take the lot.
+export function planApprovalBlockers(plan, lots) {
+  const byLot = Object.fromEntries(plan.assignments.map((a) => [a.lotId, a]));
+  const entry = Object.fromEntries(plan.unallocated.map((u) => [u.lotId, u]));
+  const noSpace = (c) => freeSlotsFor(lotProfile(c), plan).length === 0;
   const unplaced = [];
   const held = [];
   const holdable = []; // blocking, but could be put on hold
-  for (const c of containers) {
-    const a = byContainer[c.id];
+  for (const c of lots) {
+    const a = byLot[c.id];
     if (a && !a.slotIssue) continue;
     const full = noSpace(c);
     if (!a && entry[c.id]?.held && full) { held.push(c.id); continue; }
     if (!a) unplaced.push(c.id);
     if (full) holdable.push(c.id);
   }
-  const slotIssues = plan.assignments.filter((a) => a.slotIssue).map((a) => a.containerId);
-  const toApprove = plan.assignments.filter((a) => a.status !== 'approved' && !a.slotIssue).map((a) => a.containerId);
+  const slotIssues = plan.assignments.filter((a) => a.slotIssue).map((a) => a.lotId);
+  const toApprove = plan.assignments.filter((a) => a.status !== 'approved' && !a.slotIssue).map((a) => a.lotId);
   const ready =
     !unplaced.length && !slotIssues.length && !toApprove.length && plan.assignments.length > 0;
   return { unplaced, held, holdable, slotIssues, toApprove, ready };
 }
 
-// Approving the last open container, or holding it, moves the plan to Approved ("recorded in cFMS").
-function recordIfReady(plan, containers) {
-  return planApprovalBlockers(plan, containers).ready ? { ...plan, recordedAt: new Date().toISOString() } : plan;
+// Approving the last open lot, or holding it, moves the plan to Approved ("recorded in cFMS").
+function recordIfReady(plan, lots) {
+  return planApprovalBlockers(plan, lots).ready ? { ...plan, recordedAt: new Date().toISOString() } : plan;
 }
 
 function reducer(state, action) {
@@ -111,7 +116,7 @@ function reducer(state, action) {
     case 'GENERATE_PLAN': {
       // Plan = real rules engine over the confirmed data and the user-corrected space.
       const slots = effectiveSlots(state.data.slots, state.corrections);
-      const result = generatePlan(state.data.containers, slots);
+      const result = generatePlan(state.data.lots, slots);
       return {
         ...state,
         plan: { ...result, slots, generatedAt: new Date().toISOString() },
@@ -127,42 +132,42 @@ function reducer(state, action) {
       if (state.plan.recordedAt) return state; // a recorded plan changes only by overwrite
       const status = action.type === 'APPROVE' ? 'approved' : 'proposed';
       const assignments = state.plan.assignments.map((a) =>
-        // A container whose slot was reported unavailable can't be approved where it is.
-        a.containerId === action.containerId && !(status === 'approved' && a.slotIssue) ? { ...a, status } : a
+        // A lot whose slot was reported unavailable can't be approved where it is.
+        a.lotId === action.lotId && !(status === 'approved' && a.slotIssue) ? { ...a, status } : a
       );
       const plan = { ...state.plan, assignments };
-      return { ...state, plan: status === 'approved' ? recordIfReady(plan, state.data.containers) : plan };
+      return { ...state, plan: status === 'approved' ? recordIfReady(plan, state.data.lots) : plan };
     }
 
     case 'HOLD': {
-      // "Hold: no space": only when no free slot can take the container. A container sitting in a
+      // "Hold: no space": only when no free slot can take the lot. A lot sitting in a
       // slot reported unavailable is taken out of it. Nothing else moves.
       const { plan } = state;
       if (!plan || plan.recordedAt || !action.reason) return state;
-      const { containerId, reason, note } = action;
-      const container = state.data.containers.find((c) => c.id === containerId);
-      const a = plan.assignments.find((x) => x.containerId === containerId);
-      if (!container || (a && !a.slotIssue)) return state;
-      if (freeSlotsFor(containerProfile(container), plan).length) return state;
-      const previous = plan.unallocated.find((u) => u.containerId === containerId);
+      const { lotId, reason, note } = action;
+      const lot = state.data.lots.find((c) => c.id === lotId);
+      const a = plan.assignments.find((x) => x.lotId === lotId);
+      if (!lot || (a && !a.slotIssue)) return state;
+      if (freeSlotsFor(lotProfile(lot), plan).length) return state;
+      const previous = plan.unallocated.find((u) => u.lotId === lotId);
       const entry = {
-        containerId,
+        lotId,
         reason: a ? `${a.slotIssue}.` : previous?.reason ?? 'No free eligible slot.',
         held: { reason, note: note || '', at: new Date().toISOString() },
       };
       const next = {
         ...plan,
-        assignments: plan.assignments.filter((x) => x.containerId !== containerId),
-        unallocated: plan.unallocated.filter((u) => u.containerId !== containerId).concat(entry),
+        assignments: plan.assignments.filter((x) => x.lotId !== lotId),
+        unallocated: plan.unallocated.filter((u) => u.lotId !== lotId).concat(entry),
       };
-      return { ...state, plan: recordIfReady(next, state.data.containers) };
+      return { ...state, plan: recordIfReady(next, state.data.lots) };
     }
 
     case 'UNHOLD': {
       const { plan } = state;
       if (!plan || plan.recordedAt) return state;
       const unallocated = plan.unallocated.map((u) => {
-        if (u.containerId !== action.containerId) return u;
+        if (u.lotId !== action.lotId) return u;
         const { held, ...rest } = u;
         return rest;
       });
@@ -171,18 +176,18 @@ function reducer(state, action) {
 
     case 'OVERWRITE': {
       // Overwrite a location after the plan is recorded, as staff handwrite over a printed plan
-      // today. Same eligibility check as manual reassign. It may not displace another container
-      // (a recorded plan never leaves a container without a slot). The container stays approved
+      // today. Same eligibility check as manual reassign. It may not displace another lot
+      // (a recorded plan never leaves a lot without a slot). The lot stays approved
       // and the plan stays recorded; the row and slot are marked "Manually overwritten".
       const { plan } = state;
       if (!plan?.recordedAt) return state;
-      const { containerId, slotId } = action;
-      const container = state.data.containers.find((c) => c.id === containerId);
+      const { lotId, slotId } = action;
+      const lot = state.data.lots.find((c) => c.id === lotId);
       const slot = plan.slots.find((s) => s.id === slotId);
-      if (!container || !slot) return state;
-      const profile = containerProfile(container);
+      if (!lot || !slot) return state;
+      const profile = lotProfile(lot);
       if (!slotEligibility(profile, slot, undefined).ok) return state;
-      const previous = plan.assignments.find((a) => a.containerId === containerId);
+      const previous = plan.assignments.find((a) => a.lotId === lotId);
       if (!previous || previous.slotId === slotId) return state;
       if (plan.assignments.some((a) => a.slotId === slotId)) return state;
       const updated = {
@@ -200,51 +205,54 @@ function reducer(state, action) {
             text: 'Manually overwritten after approval',
             tieText: 'Tie-breaker: not applied. The location was overwritten by the reviewer after the plan was recorded.',
           },
-          previous.slotId
+          previous.slotId,
+          planGrouping(plan, profilesOf(state.data.lots))(profile, slot)
         ),
       };
       return {
         ...state,
-        plan: { ...plan, assignments: plan.assignments.map((a) => (a.containerId === containerId ? updated : a)) },
+        plan: { ...plan, assignments: plan.assignments.map((a) => (a.lotId === lotId ? updated : a)) },
       };
     }
 
     case 'REASSIGN': {
-      // Move a container (placed or not) to a slot of the reviewer's choice. `by` says who chose it
+      // Move a lot (placed or not) to a slot of the reviewer's choice. `by` says who chose it
       // (manual reviewer now; AI suggestion in Sprint 4). The move is re-validated here with the
       // same engine check the picker uses, so state can never hold an illegal placement.
       const { plan } = state;
       if (!plan || plan.recordedAt) return state;
-      const { containerId, slotId, by } = action;
-      const container = state.data.containers.find((c) => c.id === containerId);
+      const { lotId, slotId, by } = action;
+      const lot = state.data.lots.find((c) => c.id === lotId);
       const slot = plan.slots.find((s) => s.id === slotId);
-      if (!container || !slot) return state;
-      const profile = containerProfile(container);
+      if (!lot || !slot) return state;
+      const profile = lotProfile(lot);
       if (!slotEligibility(profile, slot, undefined).ok) return state;
 
-      const previous = plan.assignments.find((a) => a.containerId === containerId);
+      const previous = plan.assignments.find((a) => a.lotId === lotId);
       if (previous && previous.slotId === slotId) return state;
-      const displaced = plan.assignments.find((a) => a.slotId === slotId && a.containerId !== containerId);
-      // AI suggestions never displace another container.
+      const displaced = plan.assignments.find((a) => a.slotId === slotId && a.lotId !== lotId);
+      // AI suggestions never displace another lot.
       if (displaced && action.noDisplace) return state;
 
-      const assignments = plan.assignments
-        .filter((a) => a.containerId !== containerId && a !== displaced)
+      const kept = plan.assignments.filter((a) => a.lotId !== lotId && a !== displaced);
+      const g = planGrouping({ ...plan, assignments: kept }, profilesOf(state.data.lots))(profile, slot);
+      const assignments = kept
         .concat({
-          containerId,
+          lotId,
           slotId,
           zone: slot.zone,
           cbm: profile.cbm,
           availableCbm: slot.availableCbm,
           status: 'proposed', // a new slot always needs (re-)approval
           manual: true,
-          reason: chosenSlotReason(profile, slot, by, previous?.slotId),
+          shared: g.tier === 3,
+          reason: chosenSlotReason(profile, slot, by, previous?.slotId, g),
         });
-      let unallocated = plan.unallocated.filter((u) => u.containerId !== containerId);
+      let unallocated = plan.unallocated.filter((u) => u.lotId !== lotId);
       if (displaced) {
         unallocated = unallocated.concat({
-          containerId: displaced.containerId,
-          reason: `Displaced by manual reassignment: ${slotId} was given to ${containerId}.`,
+          lotId: displaced.lotId,
+          reason: `Displaced by manual reassignment: ${slotId} was given to ${nameOf(state.data.lots, lotId)}.`,
           displaced: true,
         });
       }
@@ -255,7 +263,7 @@ function reducer(state, action) {
     case 'REPORT_SLOTS': {
       // A slot problem reported to the AI during review is recorded with the same correction
       // mechanism and log as step 2. Unlike editing space in step 2, it does not discard the plan:
-      // the reported slots are updated in place, and any container planned there is flagged
+      // the reported slots are updated in place, and any lot planned there is flagged
       // (and loses its approval) until it is moved.
       const { plan } = state;
       if (!plan || plan.recordedAt || !action.reports.length) return state;

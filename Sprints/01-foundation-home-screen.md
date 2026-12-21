@@ -30,7 +30,7 @@ Step 3 (Generate allocation plan) unlocks after step 2 is confirmed but has no b
 ### Changed: explicit daily steps
 - Remove the caption "In production these run automatically… shown as separate steps for clarity."
 - Replace it with data-quality framing, for example: "Check the data and the space before generating — the plan is only as good as its inputs." Cost and tokens are not mentioned on screen.
-- **Step 1:** after Retrieve, a **"Confirm data"** action lists any flags (the unconfirmed outgoing-container mapping) for acknowledgement. Confirming marks step 1 complete and unlocks step 2. No booking data is edited.
+- **Step 1:** after Retrieve, a **"Confirm data"** action lists any flags (the unconfirmed outgoing-container mapping; superseded in Sprint 6 by "no final destination", because outgoing container numbers are only assigned on packing day) for acknowledgement. Confirming marks step 1 complete and unlocks step 2. No booking data is edited.
 - **Step 2:** after Verify, the map and the corrections are shown. A **"Confirm space is correct"** action completes step 2 and unlocks step 3.
 - The stepper reflects the "run" and "confirmed" states.
 

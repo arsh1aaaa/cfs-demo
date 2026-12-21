@@ -1,13 +1,16 @@
 // Ask AI, part 1: understanding the reviewer's message. Pure function, no React.
 //
 // SIMULATED. There is no language model here: the message is matched against the slot ids,
-// container ids and area names that exist in the data, plus a few keyword lists. That is enough
+// export job numbers, incoming container ids and area names that exist in the data, plus a few
+// keyword lists. That is enough
 // for the rehearsed demo prompts and for reasonable variations of them. In a real build this
 // file is where a model call would turn free text into the same structured result.
 //
 // Result:
-//   { intent, slots: [slotId], areas: [areaId], containerId, excludeZones: [zone],
-//     problem: { type: 'occupied' | 'blocked', reason, cause } | null, wholePlanHint }
+//   { intent, slots: [slotId], areas: [areaId], lotIds: [lotId], named: { job } | { container } | null,
+//     excludeZones: [zone], problem: { type: 'occupied' | 'blocked', reason, cause } | null }
+// A message names lots by export job ("EJ-2412-015", "job 015") or by the incoming container they
+// are unstuffed from ("DEMU1000053", "53"); either can resolve to several lots.
 //
 // intent: 'slot-unavailable' | 'area-unavailable' | 'closer-to-dock' | 'move-to-slot'
 //       | 'move-elsewhere' | 'whole-plan' | 'unknown'
@@ -82,19 +85,37 @@ function findAreas(text, areas) {
   return { found, rest };
 }
 
-// Full container id, or its last digits ("53", "1000053"), if that picks out exactly one container.
-function findContainer(text, containers) {
+// Export job: "EJ-2412-015", "ej 2412-015", or "job 015" if that picks out exactly one job.
+function findJob(text, lots) {
+  const jobs = [...new Set(lots.map((l) => l.exportJob).filter(Boolean))];
+  for (const j of jobs) {
+    const [, yymm, n] = j.match(/^EJ-(\d+)-(\d+)$/) ?? [];
+    const re = new RegExp(`(^|[^A-Z0-9])((?:EJ[-\\s]?)?${yymm}[-\\s]?${n})(?![0-9])`, 'i');
+    const m = re.exec(text);
+    if (m) return { job: j, rest: blank(text, m.index + m[1].length, m[2].length) };
+  }
+  const m = /\bjob\s*#?\s*(\d{2,3})\b/i.exec(text);
+  if (m) {
+    const hits = jobs.filter((j) => j.endsWith(m[1].padStart(3, '0')));
+    if (hits.length === 1) return { job: hits[0], rest: blank(text, m.index, m[0].length) };
+  }
+  return { job: null, rest: text };
+}
+
+// Incoming container id, or its last digits ("53", "1000053"), if that picks out exactly one.
+function findContainer(text, lots) {
+  const ids = [...new Set(lots.map((l) => l.containerId))];
   const re = /\b(?:DEMU)?(\d{2,7})\b/gi;
   let m;
   while ((m = re.exec(text))) {
     const digits = m[1];
-    const hits = containers.filter((c) => c.id.replace(/\D/g, '').endsWith(digits));
-    if (hits.length === 1) return hits[0].id;
+    const hits = ids.filter((id) => id.replace(/\D/g, '').endsWith(digits));
+    if (hits.length === 1) return hits[0];
   }
   return null;
 }
 
-// ctx: { slots, areas, containers, contextContainerId }
+// ctx: { slots, areas, lots, contextLotId }
 export function understand(message, ctx) {
   const text = ` ${message.trim()} `;
 
@@ -105,23 +126,34 @@ export function understand(message, ctx) {
     return ' ';
   });
 
+  // Export job numbers first: their digits must not be read as a container.
+  const jb = findJob(rest, ctx.lots);
+  rest = jb.rest;
   const s = findSlots(rest, ctx.slots);
   rest = s.rest;
   const a = findAreas(rest, ctx.areas);
   rest = a.rest;
-  const named = findContainer(rest, ctx.containers);
-  const containerId = named ?? ctx.contextContainerId ?? null;
+  const container = jb.job ? null : findContainer(rest, ctx.lots);
+  const named = jb.job ? { job: jb.job } : container ? { container } : null;
+  const lotIds = jb.job
+    ? ctx.lots.filter((l) => l.exportJob === jb.job).map((l) => l.id)
+    : container
+      ? ctx.lots.filter((l) => l.containerId === container).map((l) => l.id)
+      : ctx.contextLotId
+        ? [ctx.contextLotId]
+        : [];
+  const has = lotIds.length > 0;
 
   const unavailable = UNAVAILABLE.test(rest);
-  const base = { slots: s.found, areas: a.found, containerId, excludeZones, problem: null };
+  const base = { slots: s.found, areas: a.found, lotIds, named, excludeZones, problem: null };
 
   if (s.found.length && unavailable) return { ...base, intent: 'slot-unavailable', problem: problemFrom(text) };
   if (a.found.length && unavailable && !named) return { ...base, intent: 'area-unavailable', problem: problemFrom(text) };
-  if (WHOLE.test(text) && !s.found.length && !named && !ctx.contextContainerId) return { ...base, intent: 'whole-plan' };
-  if (containerId && DOCK.test(text)) return { ...base, intent: 'closer-to-dock' };
-  if (containerId && s.found.length) return { ...base, intent: 'move-to-slot' };
-  // "DEMU1000011's slot is wet": the problem is with the slot that container is in.
-  if (containerId && unavailable && !a.found.length) return { ...base, intent: 'slot-unavailable', problem: problemFrom(text), viaContainer: true };
-  if (containerId) return { ...base, intent: 'move-elsewhere' };
+  if (WHOLE.test(text) && !s.found.length && !named && !ctx.contextLotId) return { ...base, intent: 'whole-plan' };
+  if (has && DOCK.test(text)) return { ...base, intent: 'closer-to-dock' };
+  if (has && s.found.length) return { ...base, intent: 'move-to-slot' };
+  // "DEMU1000011's slot is wet": the problem is with the slot(s) those lots are in.
+  if (has && unavailable && !a.found.length) return { ...base, intent: 'slot-unavailable', problem: problemFrom(text), viaLots: true };
+  if (has) return { ...base, intent: 'move-elsewhere' };
   return { ...base, intent: 'unknown' };
 }

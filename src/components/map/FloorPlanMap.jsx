@@ -5,12 +5,57 @@
 //
 // Two modes, one component:
 //   - space mode (Home, step 2): slots are coloured by status and show their free CBM
-//   - plan mode (Plan view): pass `planBySlot` (slotId → assignment); planned slots show the
-//     container and the rule that placed it. `renderSlotExtra` can draw anything on top.
+//   - plan mode (Plan view): pass `planBySlot` (slotId → assignment) and `profileById`
+//     (lotId → lot profile); planned slots show the lot's export job and destination and the
+//     rule that placed it. `renderSlotExtra` can draw anything on top.
+// In both modes each area carries a band in the colour of the final destination(s) holding it
+// (brief v5, rule 3). In plan mode an export job with several lots is outlined as a labelled group.
 import { ZONE_TYPES } from '../../data/layout.js';
-import { statusLabel } from '../../data/derive.js';
+import { statusLabel, lotTags } from '../../data/derive.js';
+import { areaHolders, adjacent } from '../../engine/rules.js';
+
+// One colour per final destination (APEX: a lookup table). Kept clear of the slot status colours.
+export const DEST_COLORS = {
+  Jakarta: '#0e7490',
+  'Port Klang': '#86198f',
+  'Ho Chi Minh': '#7a5a12',
+  Singapore: '#475569',
+};
+export const destColor = (d) => DEST_COLORS[d] ?? '#334155';
+
+// Export-job groups on the plan: the slots holding each job's lots, split into runs of adjacent
+// slots. Only jobs with more than one lot are drawn.
+function jobGroups(planBySlot, profileById, slotById) {
+  const byJob = {};
+  for (const a of Object.values(planBySlot)) {
+    const j = profileById[a.lotId]?.exportJob;
+    if (j && slotById[a.slotId]) (byJob[j] ??= []).push(slotById[a.slotId]);
+  }
+  const groups = [];
+  for (const [job, ss] of Object.entries(byJob)) {
+    if (ss.length < 2) continue;
+    const left = [...ss];
+    const comps = [];
+    while (left.length) {
+      const comp = [left.shift()];
+      for (let i = 0; i < comp.length; i++) {
+        for (let k = left.length - 1; k >= 0; k--) if (adjacent(comp[i], left[k])) comp.push(...left.splice(k, 1));
+      }
+      comps.push(comp);
+    }
+    comps.forEach((comp) => {
+      const x = Math.min(...comp.map((t) => t.x));
+      const y = Math.min(...comp.map((t) => t.y));
+      const x2 = Math.max(...comp.map((t) => t.x + t.w));
+      const y2 = Math.max(...comp.map((t) => t.y + t.h));
+      groups.push({ job, x, y, w: x2 - x, h: y2 - y, split: comps.length > 1, slots: comp.map((t) => t.id) });
+    });
+  }
+  return groups;
+}
 
 const PAD = { left: 2, top: 3, right: 2, bottom: 3 };
+const BAND_H = 1.15; // destination band height (m)
 
 function slotSub(s) {
   switch (s.status) {
@@ -31,12 +76,20 @@ function slotSub(s) {
 const fit = (text, avail, max) => Math.min(max, avail / (text.length * 0.6));
 
 // lines: [{ t, max, bold?, cls? }], stacked top to bottom. Narrow tall slots are rotated.
+// Horizontal labels also shrink to fit the slot's height, leaving room for an area's
+// destination band along the bottom.
 function SlotLabel({ s, lines }) {
   const vertical = s.w < 5.2 && s.h > s.w;
   const len = vertical ? s.h - 1 : s.w - 1;
-  const sized = lines.map((l) => ({ ...l, size: fit(l.t, len, l.max) }));
+  let sized = lines.map((l) => ({ ...l, size: fit(l.t, len, l.max) }));
   const gap = 0.3;
-  const total = sized.reduce((n, l) => n + l.size + gap, 0) - gap;
+  let total = sized.reduce((n, l) => n + l.size + gap, 0) - gap;
+  const room = vertical ? s.w - 0.6 : s.h - 0.4 - BAND_H - 0.2;
+  if (total > room) {
+    const k = room / total;
+    sized = sized.map((l) => ({ ...l, size: l.size * k }));
+    total = room;
+  }
 
   if (vertical) {
     const cx = s.x + s.w / 2;
@@ -78,7 +131,7 @@ function SlotLabel({ s, lines }) {
 
 export default function FloorPlanMap({
   building, areas, slots, dock, selectedId, onSlotClick, interactive = true,
-  planBySlot, renderSlotExtra, pick, aiOverlay,
+  planBySlot, profileById = {}, renderSlotExtra, pick, aiOverlay,
 }) {
   const slotById = Object.fromEntries(slots.map((s) => [s.id, s]));
   const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
@@ -86,6 +139,10 @@ export default function FloorPlanMap({
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
   const planMode = !!planBySlot;
+  const holders = areaHolders(slots, planMode ? Object.values(planBySlot) : [], profileById);
+  const groups = planMode ? jobGroups(planBySlot, profileById, slotById) : [];
+  const destinations = [...new Set(Object.values(holders).flatMap((set) => [...set]))].sort();
+  const sharedAreas = Object.entries(holders).filter(([, set]) => set.size > 1).map(([id]) => id);
 
   return (
     <div className="floorplan">
@@ -152,13 +209,16 @@ export default function FloorPlanMap({
           const selected = s.id === selectedId;
           const plan = planBySlot ? planBySlot[s.id] : undefined;
           const pk = pick ? pick[s.id] : undefined; // reassign mode: { kind: 'ok' | 'no' | 'cur', why, conflict, target }
+          const prof = plan ? profileById[plan.lotId] : null;
+          const tags = prof ? lotTags(prof) : null;
           const lines = plan
             ? [
-                { t: s.id, max: 1.1, bold: true },
-                { t: plan.containerId.replace(/^DEMU/, ''), max: 1.05, bold: true, cls: 'slot-cont' },
+                { t: s.id, max: 1.0, bold: true },
+                { t: tags[0], max: 1.0, bold: true, cls: 'slot-cont' },
+                { t: tags[1], max: 0.85, cls: 'slot-cont2' },
                 {
                   t: plan.overwritten ? '✎ Overwritten' : plan.status === 'approved' ? '✓ Approved' : plan.slotIssue ? 'Slot unavailable' : plan.reason.short,
-                  max: 0.9,
+                  max: 0.85,
                   cls: 'slot-sub',
                 },
               ]
@@ -174,7 +234,7 @@ export default function FloorPlanMap({
             >
               <title>
                 {`${s.id} · ${ZONE_TYPES[s.zone].label}\n${statusLabel(s)}\nMax ${s.maxCbm} CBM · ≈ ${s.approxM2} m²`}
-                {plan ? `\n${plan.status === 'approved' ? 'Approved' : 'Proposed'}: ${plan.containerId}\n${plan.reason.text}` : ''}
+                {plan ? `\n${plan.status === 'approved' ? 'Approved' : 'Proposed'}: ${prof?.tag ?? plan.lotId}\n${plan.reason.text}` : ''}
                 {plan?.slotIssue ? `\nSlot reported unavailable: ${plan.slotIssue}` : ''}
                 {plan?.overwritten ? `\nManually overwritten after approval (was ${plan.overwritten.from})` : ''}
                 {pk?.kind === 'no' ? `\nCannot move here: ${pk.why}` : ''}
@@ -198,6 +258,59 @@ export default function FloorPlanMap({
         {areas.filter((a) => ZONE_TYPES[a.type].allocatable).map((a) => (
           <rect key={`o${a.id}`} x={a.x} y={a.y} width={a.w} height={a.h} className={`area-outline ${a.openQuestion ? 'open-q' : ''}`} />
         ))}
+
+        {/* Destination band per area: which final destination(s) hold it (rule 3). */}
+        {areas.filter((a) => holders[a.id]).map((a) => {
+          const ds = [...holders[a.id]].sort();
+          const bh = BAND_H;
+          const shared = ds.length > 1;
+          const tagW = shared ? Math.min(3.4, a.w * 0.25) : 0;
+          const segW = (a.w - tagW) / ds.length;
+          return (
+            <g key={`d${a.id}`} className={`area-dest ${ds.length > 1 ? 'shared' : ''}`}>
+              <title>{ds.length > 1 ? `${a.id}: shared by ${ds.join(' and ')} (no other area had room)` : `${a.id}: held by ${ds[0]} for the day`}</title>
+              {shared && (
+                <g>
+                  <rect x={a.x} y={a.y + a.h - bh} width={tagW} height={bh} className="band-shared" />
+                  <text x={a.x + tagW / 2} y={a.y + a.h - bh / 2} textAnchor="middle" dominantBaseline="central" fontSize={fit('SHARED', tagW - 0.3, 0.8)}>
+                    SHARED
+                  </text>
+                </g>
+              )}
+              {ds.map((d, i) => (
+                <g key={d}>
+                  <rect x={a.x + tagW + i * segW} y={a.y + a.h - bh} width={segW} height={bh} fill={destColor(d)} />
+                  <text
+                    x={a.x + tagW + i * segW + segW / 2}
+                    y={a.y + a.h - bh / 2}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={fit(d, segW - 0.4, 0.85)}
+                  >
+                    {d}
+                  </text>
+                </g>
+              ))}
+              {shared && <rect x={a.x} y={a.y} width={a.w} height={a.h} className="area-shared-outline" />}
+            </g>
+          );
+        })}
+
+        {/* Export-job groups: the job's adjacent slots, outlined and labelled. */}
+        {groups.map((g) => {
+          const label = g.split ? `${g.job} (split)` : g.job;
+          const tw = label.length * 0.52 + 1;
+          return (
+            <g key={`j${g.job}${g.slots[0]}`} className={`job-group ${g.split ? 'split' : ''}`}>
+              <title>{`Export job ${g.job}: ${g.slots.join(', ')}${g.split ? ' (the job is split: not all its lots are next to each other)' : ''}`}</title>
+              <rect x={g.x + 0.15} y={g.y + 0.15} width={g.w - 0.3} height={g.h - 0.3} className="job-outline" />
+              <rect x={g.x + g.w / 2 - tw / 2} y={g.y - 1.75} width={tw} height={1.6} rx={0.8} className="job-tag" />
+              <text x={g.x + g.w / 2} y={g.y - 0.95} textAnchor="middle" dominantBaseline="central" fontSize={0.95} className="job-tag-text">
+                {label}
+              </text>
+            </g>
+          );
+        })}
 
         {/* AI suggestion overlay (Plan view, Ask AI): problem slots, alternatives, the suggested
             slot, and a dashed arrow from the container's current slot to the suggestion. */}
@@ -261,7 +374,17 @@ export default function FloorPlanMap({
         <span><i className="lg st-blocked" /> Blocked</span>
         <span><i className="lg lg-corrected" /> User-corrected</span>
         <span><i className="lg lg-fixed" /> Not allocatable</span>
-        {planMode && <span><i className="lg-warn">⚠</i> Mapping unconfirmed</span>}
+        {planMode && Object.values(planBySlot).some((a) => profileById[a.lotId] && !profileById[a.lotId].destination) && <span><i className="lg-warn">⚠</i> No final destination</span>}
+        {groups.length > 0 && <span><i className="lg lg-job" /> Export job group</span>}
+        {destinations.length > 0 && (
+          <span className="legend-dests">
+            Area held by:
+            {destinations.map((d) => (
+              <span key={d} className="dest-chip" style={{ background: destColor(d) }}>{d}</span>
+            ))}
+            {sharedAreas.length > 0 && <span className="dim"> · shared: {sharedAreas.join(', ')}</span>}
+          </span>
+        )}
         {aiOverlay && <span><i className="lg lg-ai" /> AI suggestion</span>}
         {aiOverlay && aiOverlay.problems.length > 0 && <span><i className="lg lg-ai-problem" /> Reported problem</span>}
         <span className="legend-zones">

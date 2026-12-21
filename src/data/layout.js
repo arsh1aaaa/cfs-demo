@@ -77,13 +77,18 @@ export const AREAS = [
 //           big enough for DEMU1000069, which otherwise fits nowhere.
 //   CB2-02  system: free → actually blocked (uncleared cargo from 08 Dec)
 //   2TR3-03 system: free → actually partly available (~10 CBM; pallets awaiting pickup)
+//
+// existingDestination = final destination of the cargo already in the slot (from yesterday).
+// That cargo holds its area for that destination (rule 3), and a partly available slot never
+// takes another destination's cargo (rule 2). Day-one holders:
+//   CB1 → Ho Chi Minh, CB2 and 2TR2 → Jakarta, 2TR3 → Port Klang. Other areas are unclaimed.
 const CURRENT_STATE = {
   'CB1-01': { status: 'occupied', maxCbm: 34 },
-  'CB1-02': { status: 'occupied' },
-  // Partly occupied by existing import cargo: 24 CBM free. An export container that would fit by
-  // size is still refused here (import and export never share a slot).
-  'CB1-04': { status: 'partial', availableCbm: 24, existingDirection: 'import' },
-  'CB2-01': { status: 'occupied' },
+  'CB1-02': { status: 'occupied', existingDestination: 'Ho Chi Minh' },
+  // Partly occupied by Ho Chi Minh cargo: 24 CBM free. Jakarta cargo that would fit by size is
+  // refused here (different destinations never share a slot); Ho Chi Minh cargo may join it.
+  'CB1-04': { status: 'partial', availableCbm: 24, existingDestination: 'Ho Chi Minh' },
+  'CB2-01': { status: 'occupied', existingDestination: 'Jakarta' },
   'CB2-04': { status: 'occupied' },
   'CB2-06': { status: 'occupied' },
   'CB3-01': { status: 'occupied' },
@@ -91,10 +96,10 @@ const CURRENT_STATE = {
   '2TR2-01': { status: 'occupied' },
   '2TR2-02': { status: 'occupied' },
   '2TR2-04': { status: 'occupied' },
-  '2TR2-05': { status: 'partial', availableCbm: 14, existingDirection: 'export' },
+  '2TR2-05': { status: 'partial', availableCbm: 14, existingDestination: 'Jakarta' },
   '2TR2-06': { status: 'occupied' },
   '2TR2-08': { status: 'occupied' },
-  '2TR3-01': { status: 'occupied' },
+  '2TR3-01': { status: 'occupied', existingDestination: 'Port Klang' },
   '2TR3-04': { status: 'occupied' },
   '2TR3-05': { status: 'occupied' },
   '2TR3-07': { status: 'occupied' },
@@ -141,8 +146,8 @@ function buildSlots() {
           maxCbm,
           status: st.status,
           availableCbm,
-          // Direction of cargo already in a partly-occupied slot (null = none / unknown).
-          existingDirection: st.existingDirection ?? null,
+          // Final destination of cargo already in the slot (null = none / unknown).
+          existingDestination: st.existingDestination ?? null,
         });
       }
     }

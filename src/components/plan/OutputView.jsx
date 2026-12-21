@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useAppState } from '../../state/AppState.jsx';
 import { ZONE_TYPES } from '../../data/layout.js';
-import { containerProfile } from '../../engine/rules.js';
+import { lotProfile } from '../../engine/rules.js';
 import { SectionBar } from '../Shell.jsx';
 import { IconCheck, IconDoc } from '../Icons.jsx';
 import FloorPlanMap from '../map/FloorPlanMap.jsx';
 import { ReassignPicker } from './DetailPanel.jsx';
+import { JobCell, DestCell } from './AssignmentTable.jsx';
 import usePick from './usePick.js';
 
-// Sprint 5: the plan once every container has been individually approved, framed as
+// Sprint 5: the plan once every cargo lot has been individually approved, framed as
 // "recorded in cFMS" (never "written to the export load plan"). The reviewer can still overwrite
 // a location manually, as staff handwrite over a printed plan today; the plan stays recorded.
 
@@ -26,29 +27,29 @@ export default function OutputView() {
   const { state, dispatch } = useAppState();
   const { plan, data } = state;
   const [selId, setSelId] = useState(null);
-  const [reassign, setReassign] = useState(null); // overwrite picker: { containerId, pending, msg }
+  const [reassign, setReassign] = useState(null); // overwrite picker: { lotId, pending, msg }
 
-  const containerById = useMemo(() => Object.fromEntries(data.containers.map((c) => [c.id, c])), [data]);
-  const profileById = useMemo(() => Object.fromEntries(data.containers.map((c) => [c.id, containerProfile(c)])), [data]);
-  const byContainer = useMemo(() => Object.fromEntries(plan.assignments.map((a) => [a.containerId, a])), [plan]);
+  const lotById = useMemo(() => Object.fromEntries(data.lots.map((c) => [c.id, c])), [data]);
+  const profileById = useMemo(() => Object.fromEntries(data.lots.map((c) => [c.id, lotProfile(c)])), [data]);
+  const byLot = useMemo(() => Object.fromEntries(plan.assignments.map((a) => [a.lotId, a])), [plan]);
   const { pick, eligible, planBySlot } = usePick(reassign, plan, profileById);
 
   const recorded = new Date(plan.recordedAt);
   const forDay = new Date(recorded);
   forDay.setDate(forDay.getDate() + 1);
   const overwritten = plan.assignments.filter((a) => a.overwritten);
-  const heldById = Object.fromEntries(plan.unallocated.filter((u) => u.held).map((u) => [u.containerId, u]));
+  const heldById = Object.fromEntries(plan.unallocated.filter((u) => u.held).map((u) => [u.lotId, u]));
   const heldCount = Object.keys(heldById).length;
   const counts = { export: 0, import: 0 };
-  data.containers.forEach((c) => { if (byContainer[c.id]) counts[c.direction] += 1; });
+  data.lots.forEach((c) => { if (byLot[c.id]) counts[c.direction] += 1; });
 
   const select = (id) => { setReassign(null); setSelId(id); };
-  const startOverwrite = (id) => { setSelId(id); setReassign({ containerId: id, pending: null, msg: null }); };
+  const startOverwrite = (id) => { setSelId(id); setReassign({ lotId: id, pending: null, msg: null }); };
   const handlers = {
     onPickSlot: (slotId) => setReassign((r) => ({ ...r, pending: slotId, msg: null })),
     onCancelReassign: () => setReassign(null),
-    onConfirmMove: (containerId, slotId) => {
-      dispatch({ type: 'OVERWRITE', containerId, slotId });
+    onConfirmMove: (lotId, slotId) => {
+      dispatch({ type: 'OVERWRITE', lotId, slotId });
       setReassign(null);
     },
   };
@@ -57,16 +58,16 @@ export default function OutputView() {
     if (reassign) {
       const st = pick[slotId];
       if (st.kind === 'ok') handlers.onPickSlot(slotId);
-      else if (st.kind === 'cur') setReassign((r) => ({ ...r, pending: null, msg: `${slotId} is where this container already is.` }));
-      else setReassign((r) => ({ ...r, pending: null, msg: `${slotId} can't take ${r.containerId}: ${st.why}.` }));
+      else if (st.kind === 'cur') setReassign((r) => ({ ...r, pending: null, msg: `${slotId} is where this lot already is.` }));
+      else setReassign((r) => ({ ...r, pending: null, msg: `${slotId} can't take ${profileById[r.lotId].name}: ${st.why}.` }));
       return;
     }
     const a = planBySlot[slotId];
-    select(a ? a.containerId : null);
+    select(a ? a.lotId : null);
   };
 
-  const sel = selId ? containerById[selId] : null;
-  const selA = selId ? byContainer[selId] : null;
+  const sel = selId ? lotById[selId] : null;
+  const selA = selId ? byLot[selId] : null;
   const selHold = selId ? heldById[selId] : null;
 
   return (
@@ -97,7 +98,7 @@ export default function OutputView() {
             <div>
               <div className="recorded-title">Approved · Recorded in cFMS</div>
               <div className="recorded-sub">
-                {heldCount ? `${plan.assignments.length} containers` : `All ${data.containers.length} containers`} approved individually by the reviewer
+                {heldCount ? `${plan.assignments.length} cargo lots` : `All ${data.lots.length} cargo lots`} approved individually by the reviewer
                 {heldCount > 0 && ` · ${heldCount} on hold, not placed`} · recorded {fmtDate(recorded)}, {fmtTime(recorded)}
                 {overwritten.length > 0 && ` · ${overwritten.length} manually overwritten since`}
               </div>
@@ -119,7 +120,7 @@ export default function OutputView() {
           <div className="map-card">
             {reassign && (
               <div className="pick-banner">
-                Overwriting the location of <strong>{reassign.containerId}</strong>: highlighted slots are eligible, greyed-out slots are not.
+                Overwriting the location of <strong>{profileById[reassign.lotId].name}</strong>: highlighted slots are eligible, greyed-out slots are not.
               </div>
             )}
             <FloorPlanMap
@@ -131,24 +132,28 @@ export default function OutputView() {
               onSlotClick={onSlotClick}
               planBySlot={planBySlot}
               pick={pick}
+              profileById={profileById}
             />
           </div>
 
           <aside className="side-panel">
             <div className="side-panel-head">
-              <span>{sel ? `Recorded location · ${sel.id}` : 'Recorded location'}</span>
+              <span>{sel ? `Recorded location · ${profileById[sel.id].tag}` : 'Recorded location'}</span>
               {sel && <button className="icon-btn" onClick={() => select(null)} aria-label="Close">×</button>}
             </div>
             <div className="side-panel-body">
               {!sel ? (
                 <p className="dim">
-                  Select a container on the map or in the table to see its recorded location. Use
+                  Select a lot on the map or in the table to see its recorded location. Use
                   “Overwrite manually” if the floor needs it to go somewhere else.
                 </p>
               ) : selHold ? (
                 <>
                   <dl className="kv">
                     <dt>Status</dt><dd><span className="status-pill pending">Not placed · on hold</span></dd>
+                    <dt>Export job</dt><dd><JobCell p={profileById[sel.id]} /></dd>
+                    <dt>Destination</dt><dd><DestCell p={profileById[sel.id]} /></dd>
+                    <dt>Unstuffed from</dt><dd>{sel.containerId}</dd>
                     <dt>Direction</dt><dd><span className={`dir dir-${sel.direction}`}>{sel.direction}</span></dd>
                     <dt>Total</dt><dd>{profileById[sel.id].cbm.toFixed(1)} CBM · {profileById[sel.id].label}</dd>
                     <dt>Held for</dt><dd>{selHold.held.reason}{selHold.held.note ? ` · “${selHold.held.note}”` : ''}</dd>
@@ -163,6 +168,9 @@ export default function OutputView() {
                       <span className="status-pill done">Approved</span>
                       {selA.overwritten && <span className="flag flag-overwrite">✎ Manually overwritten</span>}
                     </dd>
+                    <dt>Export job</dt><dd><JobCell p={profileById[sel.id]} /></dd>
+                    <dt>Destination</dt><dd><DestCell p={profileById[sel.id]} /></dd>
+                    <dt>Unstuffed from</dt><dd>{sel.containerId}</dd>
                     <dt>Direction</dt><dd><span className={`dir dir-${sel.direction}`}>{sel.direction}</span></dd>
                     <dt>Total</dt><dd>{profileById[sel.id].cbm.toFixed(1)} CBM · {profileById[sel.id].label}</dd>
                     <dt>Slot</dt><dd><strong>{selA.slotId}</strong> · {ZONE_TYPES[selA.zone].label}</dd>
@@ -172,7 +180,9 @@ export default function OutputView() {
                   <div className="actions">
                     {reassign ? (
                       <ReassignPicker
-                        container={sel}
+                        lot={sel}
+                        profile={profileById[sel.id]}
+                        profileById={profileById}
                         assignment={selA}
                         reassign={reassign}
                         eligible={eligible}
@@ -195,12 +205,14 @@ export default function OutputView() {
         </div>
 
         <div>
-          <SectionBar title={`Recorded locations (${data.containers.length})`} tone="pink" />
+          <SectionBar title={`Recorded locations (${data.lots.length})`} tone="pink" />
           <div className="table-wrap flush">
             <table className="grid-table">
               <thead>
                 <tr>
-                  <th>Container</th>
+                  <th>Export job</th>
+                  <th>Destination</th>
+                  <th>Unstuffed from</th>
                   <th>Slot</th>
                   <th>Zone</th>
                   <th>Direction</th>
@@ -211,13 +223,15 @@ export default function OutputView() {
                 </tr>
               </thead>
               <tbody>
-                {data.containers.map((c) => {
-                  const a = byContainer[c.id];
+                {data.lots.map((c) => {
+                  const a = byLot[c.id];
                   if (!a) {
                     const h = heldById[c.id].held;
                     return (
                       <tr key={c.id} className={`row-click row-warn ${selId === c.id ? 'row-selected' : ''}`} onClick={() => select(c.id)}>
-                        <td className="nowrap"><strong>{c.id}</strong>{c.isLCL && <span className="flag flag-lcl">LCL</span>}</td>
+                        <td className="nowrap"><JobCell p={profileById[c.id]} /></td>
+                        <td className="nowrap"><DestCell p={profileById[c.id]} /></td>
+                        <td className="nowrap dim">{c.containerId}</td>
                         <td className="dim">–</td>
                         <td className="dim">–</td>
                         <td><span className={`dir dir-${c.direction}`}>{c.direction}</span></td>
@@ -230,7 +244,9 @@ export default function OutputView() {
                   }
                   return (
                     <tr key={c.id} className={`row-click ${selId === c.id ? 'row-selected' : ''}`} onClick={() => select(c.id)}>
-                      <td className="nowrap"><strong>{c.id}</strong>{c.isLCL && <span className="flag flag-lcl">LCL</span>}</td>
+                      <td className="nowrap"><JobCell p={profileById[c.id]} /></td>
+                        <td className="nowrap"><DestCell p={profileById[c.id]} /></td>
+                        <td className="nowrap dim">{c.containerId}</td>
                       <td className="nowrap"><strong>{a.slotId}</strong></td>
                       <td>{ZONE_TYPES[a.zone].label}</td>
                       <td><span className={`dir dir-${c.direction}`}>{c.direction}</span></td>
