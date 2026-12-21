@@ -81,7 +81,10 @@ export const AREAS = [
 // existingDestination = final destination of the cargo already in the slot (from yesterday).
 // That cargo holds its area for that destination (rule 3), and a partly available slot never
 // takes another destination's cargo (rule 2). Day-one holders:
-//   CB1 → VNCLI, CB2 and 2TR2 → IDJKT, 2TR3 → MYPKG (POD codes). Other areas are unclaimed.
+//   CB1 → VNCLI, CB2 and 2TR2 → IDJKT, 2TR3 → MYPKG (POD codes).
+//   Sprint 12: CB3, 2TR1 and LL-1 → JPUKB (Kobe), the cFMS sample job ECS010260800046 from earlier
+//   days (contents in src/data/existing.js). None of those areas offers a slot to today's lots, so
+//   today's recommendations are unchanged. Other areas are unclaimed.
 const CURRENT_STATE = {
   'CB1-01': { status: 'occupied', maxCbm: 34 },
   'CB1-02': { status: 'occupied', existingDestination: 'VNCLI' },
@@ -91,8 +94,8 @@ const CURRENT_STATE = {
   'CB2-01': { status: 'occupied', existingDestination: 'IDJKT' },
   'CB2-04': { status: 'occupied' },
   'CB2-06': { status: 'occupied' },
-  'CB3-01': { status: 'occupied' },
-  '2TR1-02': { status: 'occupied' },
+  'CB3-01': { status: 'occupied', existingDestination: 'JPUKB' },
+  '2TR1-02': { status: 'occupied', existingDestination: 'JPUKB' },
   '2TR2-01': { status: 'occupied' },
   '2TR2-02': { status: 'occupied' },
   '2TR2-04': { status: 'occupied' },
@@ -105,7 +108,7 @@ const CURRENT_STATE = {
   '2TR3-07': { status: 'occupied' },
   '2TR3-08': { status: 'occupied' },
   'ODD-E-01': { status: 'occupied' },
-  'LL-1-01': { status: 'occupied' },
+  'LL-1-01': { status: 'occupied', existingDestination: 'JPUKB' },
   'LL-N2-01': { status: 'occupied' },
   'LC1-01': { status: 'occupied' },
   'LC1-03': { status: 'occupied' },

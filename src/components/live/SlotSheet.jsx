@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ZONE_TYPES } from '../../data/layout.js';
-import { CORRECTION_TYPES, correctionOptionsFor, statusLabel, lotLabel } from '../../data/derive.js';
+import { CORRECTION_TYPES, correctionOptionsFor, statusLabel } from '../../data/derive.js';
 import { fmtTime } from '../../data/events.js';
 import { destColor } from '../map/FloorPlanMap.jsx';
 
@@ -17,6 +17,10 @@ import { destColor } from '../map/FloorPlanMap.jsx';
 //   isCurrent   this is the slot the selected (placed) lot is in
 //   jobLine     Sprint 11: "Job#: ICS…" (or "Job#: not opened yet" / "Local cargo" / "POD not set")
 //   pod         the selected lot's POD, for the chip next to jobLine
+//   contents    Sprint 12: the bookings in this slot (find.js slotContents), [] if none
+//   matchBookings  Sprint 12: bookings of the current search match, highlighted in the list
+//   hadCargo    the system reading had cargo here (occupied / partly available), so an empty
+//               contents list means "not in the prototype data"
 //   remark      Sprint 10c: the "AI remark" for an offered slot (offerFor().remarkOf), or null.
 //               Templated from the rule results in the prototype; no model call.
 //
@@ -25,9 +29,11 @@ import { destColor } from '../map/FloorPlanMap.jsx';
 //   not allowed  → the rule's reason + the same link
 //   placed today → what's there (correcting placed cargo is parked)
 //   no lot left  → straight to the correction
-export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, lotById, onPlace, onApply, onUndo, onClose }) {
+export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, contents = [], matchBookings = null, hadCargo = false, onPlace, onApply, onUndo, onClose }) {
   const placed = slot.placed ?? [];
-  const [view, setView] = useState(!lotName && !placed.length ? 'fix' : 'main');
+  // With no lot selected, an empty slot opens straight on the correction; a slot holding cargo
+  // first shows what's in it (Sprint 12).
+  const [view, setView] = useState(!lotName && !placed.length && !contents.length && !hadCargo ? 'fix' : 'main');
   const [type, setType] = useState('');
   const [reason, setReason] = useState('');
   const [freeCbm, setFreeCbm] = useState('');
@@ -69,20 +75,33 @@ export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, 
             {slot.corrected && <span className="flag flag-corr">Corrected: {slot.correction.reason}</span>}
           </p>
 
-          {placed.length > 0 && (
-            <ul className="sheet-placed">
-              {placed.map((p) => (
-                <li key={p.lotId}>
-                  {lotLabel(lotById[p.lotId])} <span className="dim">· placed {fmtTime(p.at)}</span>
-                </li>
-              ))}
-            </ul>
+          {view === 'main' && contents.length > 0 && (
+            <div className="sheet-contents">
+              <div className="sheet-contents-head">In this slot · {contents.length} {contents.length === 1 ? 'booking' : 'bookings'}</div>
+              <ul>
+                {contents.map((r, i) => (
+                  <li key={`${r.booking ?? 'x'}${i}`} className={matchBookings?.includes(r.booking) ? 'hit' : ''}>
+                    <div className="sc-top">
+                      <strong>{r.booking ?? (r.pod ? 'Local cargo' : 'POD not set')}</strong>
+                      {r.pod && <span className="dest-chip" style={{ background: destColor(r.pod) }}>{r.pod}</span>}
+                    </div>
+                    <div className="sc-sub">
+                      {r.job ? `Job# ${r.job}` : 'Job not opened'} · {r.qty} {r.pkg} · {r.cbm} M3
+                      {r.at != null && <> · placed {fmtTime(r.at)}</>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {view === 'main' && !contents.length && hadCargo && (
+            <p className="sheet-nodata">Contents not in the prototype data.</p>
           )}
 
           {view === 'main' && (
             <>
               {lotName && isCurrent && (
-                <div className="sheet-here"><strong>{lotName}</strong> is in this slot. Tap a green slot on the map to move it.</div>
+                <div className="sheet-here"><strong>{lotName}</strong> is in this slot. Tap a white slot on the map to move it.</div>
               )}
               {lotName && !isCurrent && check?.ok && (
                 <>

@@ -9,7 +9,10 @@ export default function Header() {
     <header className="t-header">
       <div className="t-brand">
         <span className="brand-mark">CFS</span>
-        <span className="t-brand-name">Location plan</span>
+        {/* Sprint 12: the container-free map opened from "Location map" says so. */}
+        <span className="t-brand-name">
+          {(onRules ? state.prevView : state.view) === 'map' ? 'Location map' : 'Location plan'}
+        </span>
       </div>
       <div className="t-clock" />
       <div className="t-header-right">

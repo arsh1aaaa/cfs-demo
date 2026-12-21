@@ -11,7 +11,7 @@
 // container to act on straight away.
 //
 // The order makes the happy flow work end to end:
-//   - ICS010241200007 is unstuffed from DEMU1000011 first and DEMU1000027 later, so the second lot is
+//   - ECS010261200007 is unstuffed from DEMU1000011 first and DEMU1000027 later, so the second lot is
 //     suggested next to the first and the map draws them as one job group.
 //   - Every container finds a slot without any correction.
 

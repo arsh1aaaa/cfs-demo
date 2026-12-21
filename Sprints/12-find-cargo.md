@@ -4,7 +4,7 @@
 
 ## Status
 
-**Planned, not built.** The decisions below come from new user requirements after Sprint 11 and were agreed on 2026-12-21. Sprint 11 is built but not committed yet; it will be committed when the user says so, either first or together with this sprint.
+**Built, awaiting review.** The decisions below come from new user requirements after Sprint 11 and were agreed on 2026-12-21. Sprint 11 was committed first (f274743). The choices made while building are listed under Implementation notes.
 
 ## Why
 
@@ -67,7 +67,24 @@ Sample numbers from cFMS:
 
 ## Implementation notes
 
-*(Filled in while building.)*
+1. **The sample job's 3 slots are CB3-01 (2 bookings), 2TR1-02 (2 bookings) and LL-1-01 (1 long-length booking).**
+   - All three were already occupied, with no POD recorded.
+   - Their areas (CB3, 2TR1, LL-1) are now held by JPUKB.
+   - None of those areas offers a slot to today's lots, so the recommendations are unchanged. The Sprint 10, 10b, 10c and 11 browser suites pass unchanged (35, 21, 21, 19 checks).
+   - One visible difference: CB3-02 and 2TR1-01 are now in JPUKB's area rather than unclaimed.
+2. **Other seeded contents.** The five slots that already recorded a POD (CB1-02, CB1-04, CB2-01, 2TR2-05, 2TR3-01) have 1–2 bookings each. Job ECS010261100027 spans CB2-01 and 2TR2-05, so a seeded job also covers 2 slots in different areas.
+3. **Export booking numbers are generated per item** (`exportBookingNo` in `shipments.js`): GSIN + the POD's last 3 letters + 2612 + the item number, e.g. GSINJKT261200101. Local (SGSIN) cargo and the item with no POD have none. In slot contents those rows show "Local cargo" or "POD not set" instead.
+4. **The search is in `src/engine/find.js`.**
+   - `slotContents` merges the seeded cargo with today's placements, including moves.
+   - `findCargo` matches any part of a booking or job number from 4 characters, case and spaces ignored. It returns jobs first, then bookings, at most 8.
+   - Slots are listed in id order, so "2TR1-02" comes before "CB3-01".
+5. **Find mode on the place-cargo map** clears the lot selection. Tapping a lot card, or ×, leaves it. × restores the same recommendation as before.
+6. **In the Location map, the right panel lists the found slots** with the matching booking numbers. Tapping one opens that slot's sheet.
+7. **What a slot tap opens first** depends on the slot (with no lot selected):
+   - A slot holding cargo, or one occupied in the system reading, shows its contents first. If there's no contents record, it says "Contents not in the prototype data".
+   - An empty, free slot still opens straight on the correction.
+8. **The header says "Location map"** on the container-free map, and "Location plan" when placing.
+9. **One leftover was fixed.** The placed card's hint and the sheet still said "Tap a green slot … to move it". Since Sprint 11 the offered slots are white, so they now say "white".
 
 ## Review criteria (what you'll check)
 

@@ -2,7 +2,7 @@ import { useAppState } from '../../state/AppState.jsx';
 import { IconMenu, IconHome, IconBox, IconTruck, IconChart, IconDoc, IconGear } from '../Icons.jsx';
 
 // Mock cFMS frame (Sprint 10): navy page bar with a centred title and the module icon rail, as in
-// the real CFS Import Tally screen. Decorative except for the Rules link.
+// the real CFS Import Tally screen. Decorative except for the Location map (Sprint 12) and Rules links.
 export default function CfmsShell({ title, children }) {
   const { dispatch } = useAppState();
   return (
@@ -17,6 +17,7 @@ export default function CfmsShell({ title, children }) {
           <span className="cf-logo">cFMS</span>
           <h1 className="cf-title">{title}</h1>
           <div className="cf-bar-right">
+            <button className="cf-bar-btn" onClick={() => dispatch({ type: 'OPEN_MAP' })}>Location map</button>
             <button className="cf-bar-btn" onClick={() => dispatch({ type: 'NAVIGATE', view: 'rules' })}>Rules</button>
             <span className="proto-tag">Prototype · mock of cFMS</span>
           </div>

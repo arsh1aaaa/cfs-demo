@@ -19,6 +19,7 @@ export default function App() {
       <Header />
       <main className={`t-content ${state.view === 'rules' ? 'scroll' : ''}`}>
         {state.view === 'place' && <PlaceCargo key={state.containerId} />}
+        {state.view === 'map' && <PlaceCargo key="map" browse />}
         {state.view === 'rules' && <RulesView />}
       </main>
     </div>

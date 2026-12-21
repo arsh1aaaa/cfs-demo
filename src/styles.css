@@ -770,6 +770,53 @@ button { font: inherit; }
 .live-map .slot.lv-open .slot-label text { fill: var(--ink); }
 .live-map .slot.lv-open .slot-label .slot-sub { fill: var(--ink-2); }
 .live-map .slot.lv-current.lv-open .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
+/* Sprint 12: find cargo. */
+.live-map .slot.lv-found .slot-rect { fill: #fbbf24; stroke: #b45309; stroke-width: 0.6; animation: hl-pulse 1.4s ease-in-out infinite; }
+.live-map .slot.lv-found .slot-label text { fill: #1d2030; }
+.lg-found { background: #fbbf24; border: 1px solid #b45309 !important; }
+.find { position: relative; flex: 0 0 290px; }
+/* Search box on the right of the map header; the hint / results line sits between. */
+.p-map-head .p-map-hint { order: 1; flex: 1; min-width: 0; }
+.p-map-head .find { order: 2; margin-left: auto; }
+.find-input {
+  width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 40px 0 14px; border: 1px solid var(--border);
+  border-radius: 22px; font: inherit; font-size: var(--fs-body); background: #fff; color: var(--ink);
+}
+.find-input::-webkit-search-cancel-button { display: none; }
+.find-input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+.find-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0;
+  border-radius: 50%; background: #eef0f5; color: var(--ink-2); font-size: var(--fs-heading); cursor: pointer;
+}
+.find-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: 0 8px 24px rgba(20, 22, 50, 0.18); max-height: 360px; overflow-y: auto; padding: 4px;
+}
+.find-none { padding: 12px; font-size: var(--fs-caption); color: var(--ink-2); }
+.find-opt {
+  width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: baseline; text-align: left;
+  padding: 10px 12px; min-height: 52px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--ink);
+}
+.find-opt:hover { background: #f5f8ff; }
+.find-kind { grid-row: span 2; font-size: var(--fs-label); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #b45309; width: 62px; }
+.find-id { font-size: var(--fs-body); font-weight: 600; }
+.find-sub { font-size: var(--fs-caption); color: var(--ink-2); }
+.find-result { font-weight: 600; color: var(--ink); }
+.find-slots { display: flex; flex-direction: column; gap: 8px; }
+.find-slot {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border: 1px solid #f3c66b;
+  background: #fff8e6; border-radius: 12px; cursor: pointer; color: var(--ink);
+}
+.find-slot-id { font-size: var(--fs-heading); font-weight: 600; }
+.find-slot-sub { font-size: var(--fs-caption); color: var(--ink-2); }
+.sheet-contents { border: 1px solid #e3e6ee; border-radius: 10px; overflow: hidden; }
+.sheet-contents-head { font-size: var(--fs-label); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); padding: 8px 12px; background: #f6f7fa; }
+.sheet-contents ul { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto; }
+.sheet-contents li { padding: 8px 12px; border-top: 1px solid #eef0f4; }
+.sheet-contents li.hit { background: #fff4d6; box-shadow: inset 4px 0 0 #f59e0b; }
+.sc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--fs-body); }
+.sc-sub { font-size: var(--fs-caption); color: var(--ink-2); }
+.sheet-nodata { margin: 0; font-size: var(--fs-caption); color: var(--ink-2); }
 /* Sprint 11: the lot's job line at the top of the slot sheet. */
 .sheet-job { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-heading); font-weight: 600; color: var(--ink); }
 /* The AI remark in the slot sheet. */

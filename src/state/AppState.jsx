@@ -9,6 +9,7 @@ import { offerFor } from '../engine/live.js';
 // view: 'tally'  mock of cFMS CFS Import Tally (the opening screen)
 //       'item'   mock of cFMS Tally – Cargo for one cargo item, with "Generate location plan"
 //       'place'  the place-cargo map for the whole container
+//       'map'    Sprint 12: the location map with no container (find cargo, slot contents)
 //       'rules'  read-only rules
 // placements: [{ lotId, slotId, at, by: 'recommended' | 'other', movedFrom? }], one per lot.
 // corrections: slot corrections, keyed by slot id (one per slot).
@@ -42,6 +43,8 @@ function reducer(state, action) {
       return { ...state, view: 'item', itemId: action.itemId };
     case 'GENERATE_PLAN':
       return { ...state, view: 'place' };
+    case 'OPEN_MAP':
+      return { ...state, view: 'map' };
     case 'BACK_TO_TALLY':
       return { ...state, view: 'tally' };
 

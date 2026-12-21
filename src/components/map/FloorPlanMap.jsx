@@ -20,6 +20,7 @@ export const DEST_COLORS = {
   MYPKG: '#86198f',
   VNCLI: '#a16207',
   SGSIN: '#475569',
+  JPUKB: '#9f1239',
 };
 export const destColor = (d) => DEST_COLORS[d] ?? '#334155';
 
@@ -135,7 +136,7 @@ export default function FloorPlanMap({
   building, areas, slots, dock, selectedId, onSlotClick, interactive = true,
   planBySlot, profileById = {}, renderSlotExtra, pick, aiOverlay,
   live = false, highlight = {}, focusArea = null, picking = false, fmt = String,
-  lotSelected = false, ownLotIds = null, focusJob = null,
+  lotSelected = false, ownLotIds = null, focusJob = null, findMode = false,
 }) {
   const slotById = Object.fromEntries(slots.map((s) => [s.id, s]));
   const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
@@ -238,13 +239,14 @@ export default function FloorPlanMap({
           const full = s.status === 'occupied' || s.status === 'blocked';
           const ownHere = live && !lotSelected && ownLotIds && (s.placed ?? []).some((p) => ownLotIds.has(p.lotId));
           const lvBase = !live ? ''
+            : hl === 'found' ? 'lv-found' // Sprint 12: find mode
             : hl === 'focus' ? 'lv-rec'
             : hl === 'allowed' ? 'lv-offer'
             : lotSelected || full ? 'lv-full'
             : 'lv-open';
           const blank = live && lvBase === 'lv-full' && hl !== 'current' && !ownHere;
           const lv = `${lvBase}${live && hl === 'current' ? ' lv-current' : ''}${blank ? ' lv-blank' : ''}`;
-          const plainLive = live && (hl === 'focus' || hl === 'allowed' || (!ownHere && hl !== 'current'));
+          const plainLive = live && (hl === 'focus' || hl === 'allowed' || hl === 'found' || (!ownHere && hl !== 'current'));
           const lines = lastPlaced && !plainLive
             ? [
                 { t: s.id, max: 1.0, bold: true },
@@ -415,7 +417,13 @@ export default function FloorPlanMap({
       {live ? (
         // Live (Sprint 10c): three colours with a lot selected; with none, has room / full.
         <div className="map-legend live-legend">
-          {lotSelected ? (
+          {findMode ? (
+            <>
+              <span><i className="lg lg-found" /> Found</span>
+              <span><i className="lg lg-open" /> Has room</span>
+              <span><i className="lg lg-full" /> Full</span>
+            </>
+          ) : lotSelected ? (
             <>
               <span><i className="lg lg-rec" /> Recommended</span>
               <span><i className="lg lg-offer" /> Can go here</span>
