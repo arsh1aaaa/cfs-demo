@@ -346,7 +346,7 @@ export default function FloorPlanMap({
 
         {/* Export-job groups: the job's adjacent slots, outlined and labelled. */}
         {shownGroups.map((g) => {
-          const label = g.split ? `${g.job} (split)` : g.job;
+          const label = `Job# ${g.job}${g.split ? ' (split)' : ''}`;
           const tw = label.length * 0.52 + 1;
           return (
             <g key={`j${g.job}${g.slots[0]}`} className={`job-group ${g.split ? 'split' : ''}`}>

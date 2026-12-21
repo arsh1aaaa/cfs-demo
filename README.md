@@ -19,22 +19,22 @@ Open http://localhost:5173. The screens are designed for a landscape tablet (abo
 
 ## Demo script (about 5 minutes)
 
-Map colours, with a lot selected: **blue** = the recommended slot, **green** = other slots this lot can go into, **black** = not available (full, blocked, or not offered to this lot), with no text. Only the areas with a blue or green slot keep their outline and their POD band. With no lot selected, slots with room are white and full ones black.
+Map colours, with a lot selected: **green** = the recommended slot, **white** = other slots this lot can go into, **black** = not available (full, blocked, or not offered to this lot), with no text. Only the areas with an offered slot keep their outline and their POD band. With no lot selected, slots with room are white and full ones black.
 
-Tapping a blue or green slot shows a short **Note** explaining the choice. The clerk just sees "Note"; in production the note would be AI-generated. In the prototype this remark is written from the rules engine's result, with no model call: say so when presenting. In production a model would phrase it from the same rule results.
+Tapping a green or white slot opens the slot sheet: the lot's **Job#** (cFMS format, e.g. ICS010241200007) and POD at the top, a short **Note** explaining the choice. The clerk just sees "Note"; in production the note would be AI-generated. In the prototype this remark is written from the rules engine's result, with no model call: say so when presenting. In production a model would phrase it from the same rule results. The button reads **Confirm** (**Confirm move** for a placed lot).
 
 1. **The tally screen.** The app opens on a mock of the cFMS **CFS Import Tally** screen for **DEMU1000011**. It shows three cargo items, each with its cargo type, tally status, B/L, POD, quantity, weight, M3, FDEST and consignee. There's no queue and no booking numbers.
-2. **Generate the plan.** Tap **ITEM 1**. The Tally – Cargo pop-up opens over the list, laid out like the real cFMS screen: the header table, photo buttons, item fields and package breakdown. *Prev / Next* step through the items. Tap the blue **Generate location plan** button next to *Save*. The map opens for all the cargo in the container, with item 1's lot (**EJ-2412-007 · IDJKT**) selected.
-   - **CB2-02** is blue (recommended). The other IDJKT slots that fit are green. Everything else is black: while the IDJKT area has room, nothing else is offered.
-   - Tap **CB2-03** (green). The note says it can go here, but CB2-02 is a closer fit. Close it.
-   - Tap **CB1-04**. The sheet says EJ-2412-007 can't go there, because it holds VNCLI cargo and different PODs never share a slot. Close it.
-   - Tap **CB2-02**. The note says why it's the best fit. Tap *Put EJ-2412-007 here*. The card shows "✓ In CB2-02". The second lot (VNCLI) is selected automatically: **CB1-04** is blue and only **CB1-03** is green. Tap CB1-04 and confirm.
+2. **Generate the plan.** Tap **ITEM 1**. The Tally – Cargo pop-up opens over the list, laid out like the real cFMS screen: the header table, photo buttons, item fields and package breakdown. *Prev / Next* step through the items. Tap the blue **Generate location plan** button next to *Save*. The map opens for all the cargo in the container, with item 1's lot (**Job# ICS010241200007 · IDJKT**) selected.
+   - **CB2-02** is green (recommended). The other IDJKT slots that fit are white. Everything else is black: while the IDJKT area has room, nothing else is offered.
+   - Tap **CB2-03** (white). The note says it can go here, but CB2-02 is a closer fit. Close it.
+   - Tap **CB1-04**. The sheet says the job can't go there, because it holds VNCLI cargo and different PODs never share a slot. Close it.
+   - Tap **CB2-02**. The note says why it's the best fit. The sheet shows "Job#: ICS010241200007". Tap *Confirm*. The card shows "✓ In CB2-02". The second lot (VNCLI) is selected automatically: **CB1-04** is green and only **CB1-03** is white. Its sheet shows "Job#: not opened yet". Tap CB1-04 and *Confirm*.
    - Tap *Back to tally*. Each item now shows its **LOCATION**.
-3. **Move a lot.** The VNCLI cargo actually went into the next bay. Open **ITEM 3** → *Generate location plan*. Tap the VNCLI card, tap **CB1-03**, then *Move … here*. The card shows "moved from CB1-04", and CB1-04 frees up. Go back to the tally.
+3. **Move a lot.** The VNCLI cargo actually went into the next bay. Open **ITEM 3** → *Generate location plan*. Tap the VNCLI card, tap **CB1-03**, then *Confirm move*. The card shows "moved from CB1-04", and CB1-04 frees up. Go back to the tally.
 4. **Local cargo.** Pick **DEMU1000048** in the container selector, open its item and generate the plan. Its SGSIN cargo is local cargo, so it's recommended for LC. Place it.
 5. **The job groups across containers.** Pick **DEMU1000027**, open item 1 and generate the plan.
-   - Its EJ-2412-007 lot is recommended for **CB2-03**, next to the lot from DEMU1000011. Place it, and the map draws one labelled outline around the job.
-   - The other lot, **POD not set**, is selected next. It has no POD, so every slot that fits is green. Put it in a green slot other than the recommendation, e.g. **CB3-02**.
+   - Its Job# ICS010241200007 lot is recommended for **CB2-03**, next to the lot from DEMU1000011. Place it, and the map draws one labelled outline around the job.
+   - The other lot, **POD not set**, is selected next. It has no POD, so every slot that fits is white. Put it in a white slot other than the recommendation, e.g. **CB3-02**.
 6. **Correct a slot.** Pick **DEMU1000032** and generate the plan. Its long-length lot is recommended for **LL-2-01**. Its FDEST (Kuala Lumpur) differs from its POD (MYPKG): FDEST is information only.
    - Tap **LL-2-01** → *Something wrong with this slot?* → *Blocked* → *Equipment* → *Save*. No long-length slot is left, and the card says so.
    - Tap LL-2-01 again: the sheet says the lot can't go there because the slot is blocked. Tap *Something wrong with this slot?* → *Undo correction*. The recommendation comes back. Place it.

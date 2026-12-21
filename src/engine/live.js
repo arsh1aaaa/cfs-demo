@@ -71,8 +71,8 @@ export function offerFor(lot, data, corrections, placements) {
     const zone = restricted ? `${profile.label[0].toUpperCase()}${profile.label.slice(1)} cargo goes to ${profile.zones.join(' / ')}. ` : '';
     const where =
       g.tier === null ? 'No POD on this cargo, so any slot that fits will do.'
-        : g.tier === 0 ? `Next to the rest of ${lot.exportJob} in ${s.area}.`
-        : g.tier === 1 ? `${s.area} is ${pod}'s area${lot.exportJob && jobSlots.length ? `, but not next to the rest of ${lot.exportJob}` : ''}.`
+        : g.tier === 0 ? `Next to the rest of Job# ${lot.exportJob} in ${s.area}.`
+        : g.tier === 1 ? `${s.area} is ${pod}'s area${lot.exportJob && jobSlots.length ? `, but not next to the rest of Job# ${lot.exportJob}` : ''}.`
         : g.tier === 2 ? `${s.area} isn't held by any POD yet, so ${pod} would take it.`
         : `${pod} would share ${s.area} with ${g.others.join(' and ')}: no ${pod} or unclaimed area has room.`;
     const fit = `Fits ${profile.cbm} of ${s.availableCbm} CBM.`;
@@ -81,7 +81,7 @@ export function offerFor(lot, data, corrections, placements) {
     const rec = live.slots.find((x) => x.id === recId);
     const rg = rec ? groupingTier(profile, rec, holders, jobSlots) : null;
     const better = rg && rg.tier === 0 && g.tier !== 0
-      ? `${recId} is recommended: it sits next to the rest of ${lot.exportJob}.`
+      ? `${recId} is recommended: it sits next to the rest of Job# ${lot.exportJob}.`
       : `${recId} is a closer fit, with less space left over.`;
     return `Can go here. ${where} ${fit} ${better}`;
   };

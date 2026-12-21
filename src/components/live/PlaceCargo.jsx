@@ -11,11 +11,20 @@ import SlotSheet from './SlotSheet.jsx';
 // cargo; the clerk places a lot by tapping a slot on the map and confirming in the slot sheet
 // (Sprint 10: no Placed button). A placed lot can be selected again and moved the same way.
 // Sprint 10c: no "Why this slot?" on the card; the slot sheet carries an AI remark instead.
+// Sprint 11 (brief v10): jobs show as "Job# ICS…"; the sheet names the lot at the top and its
+// button reads Confirm.
+
+// The sheet's top line for the selected lot.
+function jobLine(lot) {
+  if (!lot.destination) return 'POD not set';
+  if (isLocal(lot.destination)) return 'Local cargo';
+  return `Job#: ${lot.exportJob ?? 'not opened yet'}`;
+}
 
 function lotTitle(lot) {
   if (!lot.destination) return 'POD not set';
   if (isLocal(lot.destination)) return 'Local cargo';
-  return lot.exportJob ?? 'Export job not opened';
+  return lot.exportJob ? `Job# ${lot.exportJob}` : 'Export job not opened';
 }
 
 function kindLabel(t) {
@@ -50,7 +59,7 @@ export default function PlaceCargo() {
     [selected, state.data, state.corrections, state.placements]
   );
 
-  // Map colours (Sprint 10c): blue = recommended, green = offered, everything else black.
+  // Map colours (Sprint 11): green = recommended, white = offered, everything else black.
   const highlight = {};
   if (offer) for (const id of offer.offered) highlight[id] = 'allowed';
   if (selPlacement) highlight[selPlacement.slotId] = 'current';
@@ -157,6 +166,8 @@ export default function PlaceCargo() {
           key={`${sheetSlot.id}-${selected?.id ?? 'none'}`}
           slot={sheetSlot}
           lotName={selected ? lotTitle(selected) : null}
+          jobLine={selected ? jobLine(selected) : null}
+          pod={selected?.destination ?? null}
           moving={!!selPlacement}
           isCurrent={selPlacement?.slotId === sheetSlot.id}
           check={offer ? offer.checkOf(sheetSlot) : null}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ZONE_TYPES } from '../../data/layout.js';
 import { CORRECTION_TYPES, correctionOptionsFor, statusLabel, lotLabel } from '../../data/derive.js';
 import { fmtTime } from '../../data/events.js';
+import { destColor } from '../map/FloorPlanMap.jsx';
 
 // Slot sheet (Sprint 8, brief v7): opened by tapping any slot on the place-cargo map. One tap
 // behaviour for the whole map. The sheet is the confirmation: nothing is placed until
@@ -14,6 +15,8 @@ import { fmtTime } from '../../data/events.js';
 //   recommended true when this is the selected lot's recommended slot
 //   moving      the selected lot is already placed (button reads "Move … here")
 //   isCurrent   this is the slot the selected (placed) lot is in
+//   jobLine     Sprint 11: "Job#: ICS…" (or "Job#: not opened yet" / "Local cargo" / "POD not set")
+//   pod         the selected lot's POD, for the chip next to jobLine
 //   remark      Sprint 10c: the "AI remark" for an offered slot (offerFor().remarkOf), or null.
 //               Templated from the rule results in the prototype; no model call.
 //
@@ -22,7 +25,7 @@ import { fmtTime } from '../../data/events.js';
 //   not allowed  → the rule's reason + the same link
 //   placed today → what's there (correcting placed cargo is parked)
 //   no lot left  → straight to the correction
-export default function SlotSheet({ slot, lotName, check, remark, recommended, moving, isCurrent, lotById, onPlace, onApply, onUndo, onClose }) {
+export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, lotById, onPlace, onApply, onUndo, onClose }) {
   const placed = slot.placed ?? [];
   const [view, setView] = useState(!lotName && !placed.length ? 'fix' : 'main');
   const [type, setType] = useState('');
@@ -53,6 +56,12 @@ export default function SlotSheet({ slot, lotName, check, remark, recommended, m
           <button className="sheet-close" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="sheet-body">
+          {jobLine && view === 'main' && (
+            <div className="sheet-job">
+              <span>{jobLine}</span>
+              {pod && <span className="dest-chip" style={{ background: destColor(pod) }}>{pod}</span>}
+            </div>
+          )}
           <p className="sheet-status">
             {ZONE_TYPES[slot.zone].label} · {slot.maxCbm} CBM
             <br />
@@ -84,7 +93,7 @@ export default function SlotSheet({ slot, lotName, check, remark, recommended, m
                     </div>
                   )}
                   <button className="t-btn t-btn-primary t-btn-block t-btn-big" onClick={onPlace}>
-                    {moving ? 'Move' : 'Put'} {lotName} here
+                    {moving ? 'Confirm move' : 'Confirm'}
                   </button>
                 </>
               )}

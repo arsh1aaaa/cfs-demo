@@ -66,7 +66,7 @@
   <h2>1. Live flow</h2>
   <figure>
     <div class="scroll">
-    <svg viewBox="0 0 760 600" role="img" aria-label="The clerk picks the container in the CFS Import Tally screen, opens a cargo item and taps Generate location plan; the map opens for the whole container; the rules engine recommends one slot per lot from the live slot state; the clerk taps the blue recommended slot or a green offered slot and confirms it in the slot sheet; the placement is recorded, shows on the tally and updates the live slot state.">
+    <svg viewBox="0 0 760 600" role="img" aria-label="The clerk picks the container in the CFS Import Tally screen, opens a cargo item and taps Generate location plan; the map opens for the whole container; the rules engine recommends one slot per lot from the live slot state; the clerk taps the green recommended slot or a white offered slot and taps Confirm in the slot sheet; the placement is recorded, shows on the tally and updates the live slot state.">
       <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
 
       <rect class="box" x="220" y="8" width="320" height="48" rx="24"/>
@@ -108,13 +108,13 @@
       <path class="flow" d="M285 382V408" marker-end="url(#a)"/>
       <path class="flow" d="M475 382V408" marker-end="url(#a)"/>
       <rect class="main" x="200" y="410" width="170" height="70" rx="6"/>
-      <text class="t" x="285" y="433">Tap the blue slot</text>
+      <text class="t" x="285" y="433">Tap the green slot</text>
       <text class="s" x="285" y="452">Recommended;</text>
-      <text class="s" x="285" y="469">sheet: "Put … here"</text>
+      <text class="s" x="285" y="469">sheet: "Confirm"</text>
       <rect class="box" x="390" y="410" width="170" height="70" rx="6"/>
-      <text class="t" x="475" y="433">Tap a green slot</text>
-      <text class="s" x="475" y="452">Only the best tier is green;</text>
-      <text class="s" x="475" y="469">sheet: "Put … here"</text>
+      <text class="t" x="475" y="433">Tap a white slot</text>
+      <text class="s" x="475" y="452">Only the best tier is offered;</text>
+      <text class="s" x="475" y="469">sheet: "Confirm"</text>
 
       <path class="flow" d="M285 480V500M475 480V500M285 500H475"/>
       <path class="flow" d="M380 500V520" marker-end="url(#a)"/>
@@ -129,7 +129,7 @@
       <text class="lbl" x="142" y="382" text-anchor="end">or move a placed lot</text>
     </svg>
     </div>
-    <figcaption>Map colours, with a lot selected: blue = recommended, green = offered, black = everything else (no text); only areas with a blue or green slot keep their outline and POD band. Tapping a blue or green slot shows a short "Note" explaining the choice (AI-generated in production; templated from the rule results in the prototype). While the lot's POD areas have a slot that fits, only those are offered; then unclaimed areas; another POD's area last. Recommendations are worked out when the map opens and again after every placement, move or correction, so a later lot of the same export job is recommended next to the earlier one. Tapping any slot opens one slot sheet: "Put … here" (or "Move … here" for a placed lot) if the lot is offered there, otherwise the reason, plus a link to correct the slot. There is no Placed button and no confirm-data, verify-space, approve or record step. Booking numbers are never shown.</figcaption>
+    <figcaption>Map colours, with a lot selected: green = recommended, white = offered, black = everything else (no text); only areas with an offered slot keep their outline and POD band. Tapping a green or white slot shows the lot's Job# (cFMS format, e.g. ICS010241200007) and a short "Note" explaining the choice (AI-generated in production; templated from the rule results in the prototype). While the lot's POD areas have a slot that fits, only those are offered; then unclaimed areas; another POD's area last. Recommendations are worked out when the map opens and again after every placement, move or correction, so a later lot of the same export job is recommended next to the earlier one. Tapping any slot opens one slot sheet: "Confirm" (or "Confirm move" for a placed lot) if the lot is offered there, otherwise the reason, plus a link to correct the slot. There is no Placed button and no confirm-data, verify-space, approve or record step. Booking numbers are never shown.</figcaption>
   </figure>
 
   <h2>2. Parked: Ask AI, hold, overwrite</h2>

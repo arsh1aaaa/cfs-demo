@@ -47,6 +47,17 @@ Revision log
   - Correcting a wrongly marked slot is, in production, the sorting clerk's job, not the tally clerk's. The prototype keeps "Something wrong with this slot?" as is (§2).
   - Review change (after the Sprint 10 walkthrough, folded into Sprint 10): the Tally – Cargo mock is rebuilt to look like the real cFMS screen. It is a pop-up over the dimmed tally list, with the header table, the photo buttons, the item fields and the T1–T21 package breakdown. Generate location plan sits next to Save, in cFMS blue, so it isn't mistaken for a second Save. The BKG line is shown on this mock only, because it copies a cFMS screen; booking numbers still never appear on our own screens (§2, §3).
   - Review change 10c (after the 10b walkthrough, folded into Sprint 10): the map shows only what matters to the selected lot. Any slot it can't go into is black, whether full or just not offered (no more grey), and black slots carry no text. POD bands and area outlines show only under areas with a blue or green slot; landmarks (DOCK, STAGE, OFFICE, KIOSK, HRS) stay. "Why this slot?" leaves the lot card; instead, tapping a slot shows a short AI remark in the slot sheet explaining the choice. In the prototype the remark is written from the rules engine's result (no model call) (§2, §3).
+- v10 (2026-12-21, Joseph's review of Sprint 10; built in Sprint 11):
+  - Map colours: the recommended slot is **green**; the other slots the lot can go into are **white** (no colour); everything else stays black. Green for "other options" read as a second recommendation (§2, §3).
+  - The slot sheet's button reads **Confirm** ("Confirm move" for a placed lot) instead of "Put <lot> here" (§2, §3).
+  - The export job is shown in the **cFMS job format**, e.g. **Job# ICS010241200007**, so reviewers recognise it: on the lot card, in the slot sheet (above the note and button), on the map's job outline and in the map hint (§3, §5).
+- v11 (2026-12-21, new user requirements after Sprint 11; to be built in Sprint 12):
+  - **Find cargo.** A search box on the map finds cargo by **export booking number** or **export job number**. The matching slots are highlighted: one booking → its slot; one job → every slot holding any of its bookings (1 to n slots) (§2, §3).
+  - **Slot contents.** Tapping a slot that holds cargo lists the bookings inside it (§3).
+  - **Location map without a container.** A "Location map" button on the cFMS tally screen opens the map for finding cargo and viewing slots, with no container to place (§2, §3).
+  - **Booking numbers are now shown**, in search results and the slot contents list only; still not on the lot cards or map labels. This replaces v9's "never shown" (§3).
+  - **Number formats follow cFMS samples:** the export job is **ECS** (ECS010 + YY + MM + 5-digit sequence, e.g. ECS010261200007; the ICS prefix belongs to the import side), and each cargo item gets an **export booking** in the format G + SIN + POD's 3-letter location code + YY + MM + 5-digit sequence, e.g. GSINJKT261200101 (sample from cFMS: GSINUKB260900552) (§4).
+  - **Cargo already in the warehouse is seeded** with dummy jobs and bookings, including the sample job ECS010260800046 (5 bookings in 3 slots, POD Kobe, JPUKB, one of them GSINUKB260900552), so search works before anything is placed (§4).
 
 1. Purpose
 
@@ -66,10 +77,12 @@ The flow the demo walks through:
 2. Tally – Cargo (mock of the per-item cFMS screen, a pop-up over the tally list). The clerk opens one cargo item. In the bottom button row, next to Save, is the new "Generate location plan" button, added by this project.
 3. Place cargo. Generate location plan opens the floor map for all the cargo unstuffed from that container, not only the one item. The system groups the container's cargo into lots (cargo with the same POD and export job goes together) and recommends one slot per lot, worked out by the real rules engine (§5) against the latest slot state. The lot containing the item the clerk came from is selected first.
    - One lot is selected at a time. Tapping another lot card switches to it, and after a placement the next unplaced lot is selected.
-   - On the map, the selected lot's recommended slot is blue, and the other slots it can go into are green. While the lot's POD areas still have a slot that fits, only slots in those areas are offered; areas no POD holds are offered only when they are full, and another POD's area only as a last resort.
-   - Placing: the clerk taps the slot on the map where the cargo goes (normally the recommended one) and confirms "Put <lot> here" in the slot sheet. There is no separate Placed button.
+   - On the map, the selected lot's recommended slot is green, and the other slots it can go into are white. While the lot's POD areas still have a slot that fits, only slots in those areas are offered; areas no POD holds are offered only when they are full, and another POD's area only as a last resort.
+   - Placing: the clerk taps the slot on the map where the cargo goes (normally the recommended one) and taps "Confirm" in the slot sheet. There is no separate Placed button.
    - Why this slot: when the clerk taps a slot, the slot sheet shows a short note (AI-generated in production, labelled just "Note") explaining the choice (for example why it's recommended, or why another slot is a better fit). It's not on the lot card.
 4. When every lot of the container is placed, the clerk goes back to the tally screen. The placements are recorded in cFMS straight away and become part of the live slot state, so the next container's recommendations take them into account (for example, the next lot of the same export job is recommended next to the first).
+
+Finding cargo (v11). On the map, the clerk can search by export booking number or export job number (any part, from 4 characters; matches are listed to tap). Choosing one highlights the slots holding that cargo: one slot for a booking, every slot holding any of the job's bookings for a job. Tapping a slot that holds cargo lists the bookings inside it. The map can also be opened without a container, from a "Location map" button on the cFMS tally screen, just to find cargo and look into slots.
 
 Moving a placed lot. If cargo ended up somewhere other than where it was recorded, the clerk re-enters the container's map (Generate location plan again). Placed lots show their current slot; the clerk selects one, taps the new slot and confirms "Move <lot> here".
 
@@ -91,7 +104,7 @@ Superseded flows. Sprints 1–6 built a batch, next-day flow; Sprints 7–9 buil
 
 Landscape tablet layout. Big tap targets, minimal text, no dense tables on our own screens.
 
-Header. App name and a link to the Rules view. No clock and no "Next event".
+Header. App name and a link to the Rules view. No clock and no "Next event". The cFMS tally mock's bar also gets a "Location map" button (v11).
 
 CFS Import Tally (mock). A simplified copy of the cFMS screen, in its styling (navy header bar "CFS IMPORT TALLY", container line, two columns "Tally" and "Cargo List"). One row per cargo item: on the left the cargo type and item number with the tally status (e.g. OK); on the right a teal block with B/L, POD / Qty, WT / M3, FDEST, CNEE. A container selector at the top switches between the dummy containers. Tapping an item opens Tally – Cargo. Only what the demo needs is reproduced; the other cFMS fields are not.
 
@@ -115,16 +128,24 @@ Everything else looks real but doesn't respond. Each item gets believable dummy 
 
 Place cargo. Opened from Generate location plan.
 - Left: the floor-plan map, whole floor, coloured as described under "Floor-plan map".
-- Right: one card per cargo lot. Each card shows the export job (or "Export job not opened" / "Local cargo"), the POD, the CBM, the cargo type where it matters, and "Recommended: CB2-02" as plain text. A placed lot shows "✓ In CB2-02". A "POD not set" tag where it applies. No "Why this slot" link: the explanation is in the slot sheet. The selected card is highlighted; tapping a card selects it, including a placed one (to move it). No Placed button.
+- Right: one card per cargo lot. Each card shows the export job as "Job# ECS010261200007" (or "Export job not opened" / "Local cargo"), the POD, the CBM, the cargo type where it matters, and "Recommended: CB2-02" as plain text. A placed lot shows "✓ In CB2-02". A "POD not set" tag where it applies. No "Why this slot" link: the explanation is in the slot sheet. The selected card is highlighted; tapping a card selects it, including a placed one (to move it). No Placed button.
 - A back control returns to the tally screen. When all lots are placed the screen says so.
+- A **search box** in the map header (next to the back control): "Find booking or job no.". It matches any part of an export booking or export job number, from 4 characters, and lists the matches (booking or job, with the slot count) to tap. Choosing one puts the map in **find mode**:
+  - the lot selection is cleared (tapping a lot card leaves find mode);
+  - the matching slots are **amber**, with their id; every other slot is shown as in the no-lot-selected view (white with id if it has room, black and blank if full);
+  - a results line under the search box, e.g. "ECS010260800046 · 5 bookings in 3 slots: CB2-01, CB2-04, 2TR2-01";
+  - an × clears the search and returns to placing.
+
+Location map (v11). The same map screen opened from the "Location map" button on the cFMS tally screen, with no container: no lot cards and nothing to place. The right panel says "Find cargo" with the search box results; the map shows the no-lot-selected view; tapping a slot shows its contents and the correction link.
 
 Slot sheet. Opened by tapping any slot on the place-cargo map. Nothing is placed until the clerk taps the button in it, so a mis-tap on the map is harmless. What it shows depends on the slot:
-- A slot the selected lot can go into: a short **note** (one or two lines, labelled just "Note": the clerk doesn't need to know it is AI-generated) explaining the choice, then a big "Put <lot> here" button ("Move <lot> here" if the lot is already placed), and below it a small "Something wrong with this slot?" link. Examples:
+- At the top of the sheet, under the slot id: the lot it is for, as "Job#: ECS010261200007" with the POD chip. A lot with no job shows "Job#: not opened yet"; local cargo shows "Local cargo"; a lot with no POD shows "POD not set".
+- A slot the selected lot can go into: a short **note** (one or two lines, labelled just "Note": the clerk doesn't need to know it is AI-generated) explaining the choice, then a big "Confirm" button ("Confirm move" if the lot is already placed), and below it a small "Something wrong with this slot?" link. Examples:
   - Recommended slot: "Best fit. CB2 is held by IDJKT, and this slot sits next to the rest of EJ-2412-007."
   - Another green slot: "Fine for IDJKT cargo, in IDJKT's own area. CB2-02 is a closer fit."
   - In the prototype the remark is built from the rules engine's reasons (the same logic that picked the slot), with no model call. In production a model would write it from the same rule results.
 - A slot it can't go into: a one-line reason (for example "Holds MYPKG cargo: different PODs never share a slot", "Too small: 8 of 11.5 CBM", or "MYPKG's own area still has room"), and the same small link.
-- Holding cargo placed today: what is in it.
+- **Slot contents** (v11): any slot holding cargo lists the bookings inside it, one row each: export booking no., export job no. (or "Job not opened"), POD, quantity and package type, and M3. In find mode, the searched bookings are highlighted in the list. When a lot is selected for placing, the list sits under the slot status, above the Note and the Confirm button.
 - When every lot of the container is placed and none is selected: the sheet goes straight to the correction.
 "Something wrong with this slot?" opens the correction inside the same sheet: what is actually there (the four corrections in §2), then a one-tap reason, then Save. A corrected slot offers Undo.
 
@@ -133,12 +154,12 @@ Floor-plan map, one component:
 - Allocatable zones are divided into slots. Non-storage areas are drawn for orientation but are never allocation targets: STAGE, KIOSK, the office, and HRS.
 - Colours, kept deliberately simple:
   - With a lot selected, only three colours:
-    - Blue: the recommended slot, with its id and free CBM.
-    - Green: another slot the lot can go into, with its id and free CBM ("14 CBM free" for a partly filled slot).
+    - Green: the recommended slot, with its id and free CBM. It pulses, and its area has a green dashed outline.
+    - White: another slot the lot can go into, with its id and free CBM ("14 CBM free" for a partly filled slot).
     - Black: every other slot (full, blocked, or free but not offered). It carries no text at all.
     - The one exception: when moving a placed lot, its current slot keeps its id and a blue outline.
   - With no lot selected (e.g. all placed), full slots are black with no text. Slots with room are white with their id and free CBM, and the slots holding this container's lots show the lot label.
-- POD bands and area outlines appear only under areas that contain a blue or green slot. Other areas get neither. The export-job outline shows for the selected lot's job. Landmarks (DOCK, STAGE, OFFICE, KIOSK, HRS) stay hatched and labelled for orientation.
+- POD bands and area outlines appear only under areas that contain an offered (green or white) slot. Other areas get neither. The export-job outline shows for the selected lot's job. Landmarks (DOCK, STAGE, OFFICE, KIOSK, HRS) stay hatched and labelled for orientation.
 - Tapping a black slot still opens the slot sheet: the reason it's not available, plus the correction link.
 - The legend: Recommended, Can go here, Not available. There are no POD chips.
 - Built as plain SVG driven by a coordinates table (see §10).
@@ -149,7 +170,7 @@ Rules view. A static read-only list:
 3. POD & job grouping — each area is held by one POD. A lot goes to an area already held by its POD; otherwise to an area no POD holds; it shares another POD's area only when nothing else fits, and the screen says so. Within the area, lots of the same export job go in adjacent slots. Lots with no export job yet go to their POD's area without a job group. Lots with no POD are placed by cargo type only, never claim an area, and never go into a partly filled slot.
 4. Tie-breaker between suitable slots — placeholder, "to be defined with users".
 
-Not shown: booking numbers or booking counts, the assignment table, the rule trace, the Reviewer panel, the Ask AI panel, the live queue and the "Next event" clock.
+Not shown: booking numbers on the lot cards or map labels (they appear only in search results and slot contents, v11), booking counts, the assignment table, the rule trace, the Reviewer panel, the Ask AI panel, the live queue and the "Next event" clock.
 
 4. Dummy data (illustrative, not real)
 
@@ -167,16 +188,17 @@ Warehouse layout, modelled on "CFS Layout plan (002).docx":
 - HRS is drawn but never allocated to. There is no dangerous-goods rule in this baseline.
 - Open question, recorded rather than decided: the two LL areas in the truck-bay strip at the top of the plan may be outdoor/covered LL storage or a labelling slip. They are shown as LL in the prototype, and this needs confirming with users.
 
-Containers and cargo items. Each cargo item (one B/L, called a booking in the engine) carries a POD (port of discharge, a UN/LOCODE such as MYPKG; may be missing), an FDEST (final destination, shown for information), an export job number (may be missing), quantity and package type, weight, M3, consignee, and the cargo type and tally status recorded at tally. Booking numbers are kept in the data but never shown. There is no outgoing container number. The dataset covers:
+Containers and cargo items. Each cargo item (one B/L, called a booking in the engine) carries a POD (port of discharge, a UN/LOCODE such as MYPKG; may be missing), an FDEST (final destination, shown for information), an export job number in the cFMS format, ECS010 + YY + MM + a 5-digit sequence, e.g. ECS010261200007 (may be missing), an export booking number in the cFMS format, G + SIN + the POD's 3-letter location code + YY + MM + a 5-digit sequence, e.g. GSINJKT261200101 (none for local cargo or cargo with no POD), quantity and package type, weight, M3, consignee, and the cargo type and tally status recorded at tally. Booking numbers appear only in search results and slot contents (v11). There is no outgoing container number. The dataset covers:
 - One LCL container with 2–3 bookings consolidated into one lot.
 - One LCL container carrying cargo for two PODs, so it splits into two lots.
 - One export job whose lots come from two different incoming containers that unstuff at different times, so the second is suggested next to the first and they are drawn as one job group.
 - Lots with a POD but no export job yet.
 - One cargo item with no POD.
 - Partly available slots holding another POD's cargo, so "different PODs never share a slot" is visible.
+- Existing cargo in some occupied slots (from earlier days), with dummy jobs and bookings so search and slot contents work from the start. It includes the cFMS sample job ECS010260800046: 5 bookings in 3 slots, POD Kobe (JPUKB), one of them the sample booking GSINUKB260900552.
 - One long-length booking that must go to LL, one over-height / odd-size booking that must go to ODD, and one local cargo booking (POD Singapore, SGSIN) that must go to LC.
 
-Demo order. The containers are listed in the tally screen's container selector in an order that makes the happy flow demoable end to end (the first EJ-2412-007 container before the second) without any container running out of space. The scripted event timeline from Sprint 7 is no longer used.
+Demo order. The containers are listed in the tally screen's container selector in an order that makes the happy flow demoable end to end (the first container of job ECS010261200007 before the second) without any container running out of space. The scripted event timeline from Sprint 7 is no longer used.
 
 5. Rules engine, and the parked AI flow
 
@@ -231,7 +253,7 @@ Hierarchy rules:
 
 9. Status
 
-Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. README.md is the handoff: how to run it and the demo script.
+Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (not yet committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is planned as Sprint 12 (Sprints/12-find-cargo.md) and is not built yet. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. README.md is the handoff: how to run it and the demo script.
 
 10. Production context — Oracle APEX
 

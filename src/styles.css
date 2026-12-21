@@ -747,8 +747,11 @@ button { font: inherit; }
 .live-map .slot.lv-full .slot-rect { fill: #1d2030; stroke: #3a3e52; }
 .live-map .slot.lv-full .slot-label text { fill: #ffffff; }
 .live-map .slot.lv-full .slot-label .slot-sub { fill: #b9bdcc; }
-.live-map .slot.lv-offer .slot-rect { fill: #a7dc98; stroke: #1f8f4a; stroke-width: 0.4; }
-.live-map .slot.lv-rec .slot-rect { fill: var(--primary); stroke: #1b3fa8; stroke-width: 0.6; animation: hl-pulse 1.4s ease-in-out infinite; }
+/* Sprint 11 (Joseph's review): recommended = green, other options = white, rest black. */
+.live-map .slot.lv-offer .slot-rect { fill: #ffffff; stroke: #9aa0b3; stroke-width: 0.3; }
+.live-map .slot.lv-offer .slot-label text { fill: var(--ink); }
+.live-map .slot.lv-offer .slot-label .slot-sub { fill: var(--ink-2); }
+.live-map .slot.lv-rec .slot-rect { fill: #16a34a; stroke: #0f7a36; stroke-width: 0.6; animation: hl-pulse 1.4s ease-in-out infinite; }
 .live-map .slot.lv-rec .slot-label text { fill: #ffffff; }
 .live-map .slot.lv-current .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
 .live-map .slot-label .slot-cont, .live-map .slot-label .slot-cont2 { fill: inherit; }
@@ -757,9 +760,9 @@ button { font: inherit; }
 .live-map .slot.lv-current.lv-neutral .slot-rect, .live-map .slot.lv-current.lv-full .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
 .live-map .slot.clickable:hover .slot-rect { stroke: var(--primary); stroke-width: 0.4; }
 .live-map .job-outline { stroke: #f59e0b; stroke-width: 0.4; }
-.live-map .area-focus { stroke: var(--primary); }
-.lg-rec { background: var(--primary); }
-.lg-offer { background: #a7dc98; border: 1px solid #1f8f4a !important; }
+.live-map .area-focus { stroke: #16a34a; }
+.lg-rec { background: #16a34a; }
+.lg-offer { background: #ffffff; border: 1px solid #9aa0b3 !important; }
 .lg-full { background: #1d2030; }
 /* Sprint 10c: no grey. With no lot selected, slots with room are white with dark text. */
 .lg-open { background: #ffffff; border: 1px solid #b9bdcc !important; }
@@ -767,6 +770,8 @@ button { font: inherit; }
 .live-map .slot.lv-open .slot-label text { fill: var(--ink); }
 .live-map .slot.lv-open .slot-label .slot-sub { fill: var(--ink-2); }
 .live-map .slot.lv-current.lv-open .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
+/* Sprint 11: the lot's job line at the top of the slot sheet. */
+.sheet-job { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-heading); font-weight: 600; color: var(--ink); }
 /* The AI remark in the slot sheet. */
 .sheet-ai { border: 1px solid #dbe5fa; background: #f5f8ff; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .sheet-ai.rec { border-color: #b9cdf6; }
@@ -777,7 +782,7 @@ button { font: inherit; }
 /* Lot cards: recommended slot as plain text (no Placed button). */
 .lot-rec { font-size: var(--fs-body); color: var(--ink-2); }
 .lot-rec strong { font-size: var(--fs-heading); font-weight: 600; color: var(--ink); }
-.lot-card.focus .lot-rec strong { color: var(--primary); }
+.lot-card.focus .lot-rec strong { color: #15803d; }
 .sheet-here { background: #eef2fd; border: 1px solid #c9d7f7; border-radius: 10px; padding: 10px 12px; color: var(--navy); }
 .sheet-here strong { font-weight: 600; }
 
