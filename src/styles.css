@@ -738,3 +738,169 @@ button { font: inherit; }
 /* Rules page inside the tablet frame (reference page; keeps its own look) */
 .t-content .page { max-width: 1000px; margin: 0 auto; padding: 16px; }
 .sheet-placed .dim { font-size: var(--fs-caption); }
+
+/* ======================================================================
+   Sprint 10 (brief v9): live map colours, and the cFMS tally mocks.
+   ====================================================================== */
+/* Map: black = no room, green = can go here, blue = recommended, everything else neutral. */
+.live-map .slot .slot-rect { fill: #f1f2f6; stroke: #d5d8e2; stroke-width: 0.18; }
+.live-map .slot.lv-full .slot-rect { fill: #1d2030; stroke: #3a3e52; }
+.live-map .slot.lv-full .slot-label text { fill: #ffffff; }
+.live-map .slot.lv-full .slot-label .slot-sub { fill: #b9bdcc; }
+.live-map .slot.lv-offer .slot-rect { fill: #a7dc98; stroke: #1f8f4a; stroke-width: 0.4; }
+.live-map .slot.lv-rec .slot-rect { fill: var(--primary); stroke: #1b3fa8; stroke-width: 0.6; animation: hl-pulse 1.4s ease-in-out infinite; }
+.live-map .slot.lv-rec .slot-label text { fill: #ffffff; }
+.live-map .slot.lv-current .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
+.live-map .slot-label .slot-cont, .live-map .slot-label .slot-cont2 { fill: inherit; }
+.live-map .slot.lv-neutral .slot-rect { fill: #f1f2f6; stroke: #d5d8e2; stroke-width: 0.18; }
+.live-map .slot.lv-neutral .slot-label text { fill: #8a8fa3; }
+.live-map .slot.lv-current.lv-neutral .slot-rect, .live-map .slot.lv-current.lv-full .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
+.live-map .slot.clickable:hover .slot-rect { stroke: var(--primary); stroke-width: 0.4; }
+.live-map .job-outline { stroke: #f59e0b; stroke-width: 0.4; }
+.live-map .area-focus { stroke: var(--primary); }
+.lg-rec { background: var(--primary); }
+.lg-offer { background: #a7dc98; border: 1px solid #1f8f4a !important; }
+.lg-full { background: #1d2030; }
+/* Sprint 10c: no grey. With no lot selected, slots with room are white with dark text. */
+.lg-open { background: #ffffff; border: 1px solid #b9bdcc !important; }
+.live-map .slot.lv-open .slot-rect { fill: #ffffff; stroke: #c3c7d4; stroke-width: 0.18; }
+.live-map .slot.lv-open .slot-label text { fill: var(--ink); }
+.live-map .slot.lv-open .slot-label .slot-sub { fill: var(--ink-2); }
+.live-map .slot.lv-current.lv-open .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
+/* The AI remark in the slot sheet. */
+.sheet-ai { border: 1px solid #dbe5fa; background: #f5f8ff; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.sheet-ai.rec { border-color: #b9cdf6; }
+.sheet-ai-tag { font-size: var(--fs-label); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--primary); }
+.sheet-ai p { margin: 0; font-size: var(--fs-body); color: var(--ink); line-height: 1.4; }
+.legend-pods { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+
+/* Lot cards: recommended slot as plain text (no Placed button). */
+.lot-rec { font-size: var(--fs-body); color: var(--ink-2); }
+.lot-rec strong { font-size: var(--fs-heading); font-weight: 600; color: var(--ink); }
+.lot-card.focus .lot-rec strong { color: var(--primary); }
+.sheet-here { background: #eef2fd; border: 1px solid #c9d7f7; border-radius: 10px; padding: 10px 12px; color: var(--navy); }
+.sheet-here strong { font-weight: 600; }
+
+/* ---- cFMS mocks: CFS Import Tally and Tally – Cargo ---- */
+.cf-app { height: 100%; display: flex; background: #f4f5f8; color: var(--ink); font-size: var(--fs-body); line-height: 1.4; }
+.cf-rail { width: 44px; flex: none; background: #2d2f83; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 4px; }
+.cf-rail-btn { width: 44px; height: 38px; display: flex; align-items: center; justify-content: center; color: #c9cbf0; }
+.cf-rail-btn.on { background: #6cbf4a; color: #fff; }
+.cf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cf-bar {
+  height: 52px; flex: none; background: #3b3f8f; color: #fff; display: grid; grid-template-columns: 1fr auto 1fr;
+  align-items: center; padding: 0 14px;
+}
+.cf-logo { font-size: var(--fs-heading); font-weight: 700; font-style: italic; color: #b8e07a; }
+.cf-title { margin: 0; font-size: var(--fs-heading); font-weight: 600; letter-spacing: 0.04em; }
+.cf-bar-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.cf-bar-btn {
+  min-height: 36px; padding: 0 14px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.5); background: transparent;
+  color: #fff; font-size: var(--fs-caption); font-weight: 600; cursor: pointer;
+}
+.cf-bar .proto-tag { font-size: var(--fs-label); }
+.cf-content { flex: 1; min-height: 0; overflow: auto; }
+.cf-page { max-width: 1040px; margin: 0 auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+
+.cf-container { display: flex; flex-direction: column; gap: 4px; }
+.cf-container-label { font-size: var(--fs-label); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); }
+.cf-container select {
+  min-height: 46px; font: inherit; font-size: var(--fs-body); font-weight: 600; padding: 0 10px;
+  border: 1px solid #b9bfd0; border-radius: 4px; background: #fff; color: var(--ink);
+}
+
+.cf-tally { background: #fff; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.cf-tally-head {
+  display: grid; grid-template-columns: 260px 1fr; background: #f1f2f5; border-bottom: 1px solid var(--border);
+  font-size: var(--fs-caption); font-weight: 600; color: #3a3d8f;
+}
+.cf-tally-head span { padding: 10px 14px; }
+.cf-tally-head span:first-child { text-align: center; border-right: 1px solid var(--border); }
+.cf-row {
+  display: grid; grid-template-columns: 260px 1fr; width: 100%; text-align: left; font: inherit; color: inherit;
+  background: #fff; border: 0; border-bottom: 1px solid #e6e8ee; padding: 0; cursor: pointer;
+}
+.cf-row:last-child { border-bottom: 0; }
+.cf-row:hover .cf-row-cargo { background: #93d5dc; }
+.cf-row-tally {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px;
+  border-right: 1px solid #e6e8ee;
+}
+.cf-type, .cf-item { font-size: var(--fs-caption); font-weight: 600; color: #3a3d8f; }
+.cf-status {
+  display: inline-block; min-width: 120px; text-align: center; border: 2px solid #23263a; border-radius: 4px;
+  color: #d0021b; font-size: var(--fs-heading); font-weight: 700; padding: 2px 10px;
+}
+.cf-row-cargo {
+  margin: 6px; background: #a6dfe4; padding: 8px 12px; font-size: var(--fs-caption); font-weight: 600; color: #1d2030;
+  display: flex; flex-direction: column; gap: 1px; border-radius: 2px;
+}
+.cf-loc { margin-top: 4px; color: #2d2f83; }
+
+/* Sprint 10b: Tally – Cargo pop-up, laid out like the real cFMS screen. */
+.cf-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(20, 22, 50, 0.45); padding: 8px 8px 8px 52px; display: flex; }
+.cf-pop { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #b9bdcc; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
+.cf-pop-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; background: #13a5e8; color: #fff;
+  font-size: var(--fs-caption); font-weight: 600; padding: 0 6px 0 10px; height: 30px;
+}
+.cf-pop-x {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid #c0392b; background: #fff; color: #c0392b;
+  font-size: var(--fs-heading); line-height: 1; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.cf-pop-top { flex: none; padding: 8px 10px 0; }
+.cf-ht { width: 100%; border-collapse: collapse; border: 3px double #c9ccd6; font-size: var(--fs-label); font-weight: 600; }
+.cf-ht td { border: 1px solid #c9ccd6; background: #e6e7ea; text-align: center; padding: 0 6px; line-height: 16px; }
+.cf-ht-item { width: 28%; background: #a9e0e8 !important; color: #2020d0; font-size: var(--fs-heading) !important; font-weight: 700; }
+.cf-ht-ids { text-align: left !important; padding: 4px 4px 0 !important; line-height: 14px !important; }
+.cf-ht-remarks { background: #ffff3a; color: #d40000; margin: 2px -4px 0; padding: 0 4px; }
+.cf-instr { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.cf-instr-box { width: 230px; height: 16px; background: #ffff3a; }
+.cf-pop-status { font-size: var(--fs-body); font-weight: 700; margin: 6px 0; }
+.cf-photo { border: 1px solid #dfe1e8; }
+.cf-photo-bar { background: #13a5e8; color: #fff; font-size: var(--fs-label); font-weight: 600; padding: 5px 10px; }
+.cf-photo-row { display: grid; gap: 10px; padding: 6px 4px 0; }
+.cf-photo-row:last-child { padding-bottom: 6px; }
+.cf-photo-btn {
+  height: 38px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #bcbde6;
+  border: 1px solid #a6a8d8; color: #33364d; font-size: var(--fs-body); text-align: center; line-height: 1.1;
+}
+.cf-cam { width: 15px; height: 15px; flex: none; }
+
+.cf-pop-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 12px 10px; align-items: start; }
+.cf-form { display: grid; grid-template-columns: 1fr 1.7fr; gap: 10px 14px; align-content: start; }
+.cf-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cf-f-label { font-size: var(--fs-label); font-weight: 600; color: #33364d; }
+.cf-input {
+  font: inherit; font-size: var(--fs-label); font-weight: 600; color: var(--ink); border: 1px solid #d5d8e2; border-radius: 2px;
+  padding: 6px 8px; background: #fff; resize: none; width: 100%; box-sizing: border-box; text-transform: uppercase;
+}
+textarea.cf-input { min-height: 44px; line-height: 1.25; }
+.cf-checks { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-label); font-weight: 600; color: #33364d; padding-top: 4px; }
+.cf-checks label { display: flex; align-items: center; gap: 6px; }
+.cf-ippc { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #d5d8e2; }
+.cf-ippc span { text-align: center; font-size: var(--fs-label); font-weight: 600; padding: 6px 0; border-right: 1px solid #d5d8e2; }
+.cf-ippc span:last-child { border-right: 0; }
+.cf-ippc .on { background: #f1f2f6; }
+.cf-breakdown { border: 1px solid #dfe1e8; }
+.cf-bd-bar { background: #d9df63; font-size: var(--fs-label); font-weight: 600; padding: 6px 10px; }
+.cf-bd-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 10px; padding: 8px 6px 10px; }
+.cf-bd-total { grid-column: span 3; }
+.cf-bd-total .cf-input { background: #eceef1; text-align: center; }
+
+.cf-pop-foot { flex: none; border-top: 1px solid #e3e5eb; padding: 8px 14px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+.cf-foot-row1 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.cf-save {
+  min-height: 48px; border: 0; background: #0aa33c; color: #e6f5ea; font-size: var(--fs-caption); cursor: pointer;
+}
+.cf-gen-wrap { display: flex; flex-direction: column; gap: 2px; }
+.cf-generate {
+  min-height: 48px; width: 100%; border: 0; border-radius: 2px; background: #1e6fd9; color: #fff;
+  font-size: var(--fs-heading); font-weight: 700; cursor: pointer; letter-spacing: 0.02em;
+}
+.cf-generate:hover { background: #185bb3; }
+.cf-foot-note { font-size: var(--fs-label); color: var(--ink-2); text-align: center; }
+.cf-foot-row2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; padding: 0 0 0 60px; }
+.cf-nav { min-height: 32px; border: 1px solid #a6a8d8; background: #bcbde6; color: #33364d; font-size: var(--fs-label); cursor: pointer; }
+.cf-nav:disabled { background: #dfe0f3; border-color: #dfe0f3; color: #9a9cb8; cursor: default; }
+.cf-nav-back { background: #0aa33c; border-color: #0aa33c; color: #e6f5ea; }

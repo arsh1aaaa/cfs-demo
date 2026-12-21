@@ -4,7 +4,7 @@
 
 ## Status
 
-**Built, awaiting review.** The decisions below came from the Sprint 8 review on 2026-12-21. The demo script is in `README.md`.
+**Built and reviewed.** (Superseded in part by Sprint 10: the queue is hidden and the flow starts from the cFMS tally screen. The type scale stays.) The decisions below came from the Sprint 8 review on 2026-12-21. The demo script is in `README.md`.
 
 ## Why
 

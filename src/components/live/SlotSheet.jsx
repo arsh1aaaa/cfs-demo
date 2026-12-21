@@ -7,17 +7,22 @@ import { fmtTime } from '../../data/events.js';
 // behaviour for the whole map. The sheet is the confirmation: nothing is placed until
 // "Put … here" is tapped.
 //
-//   slot      the live slot
-//   lotName   the selected lot's label, or null when every lot is placed
-//   check     slotEligibility() for the selected lot ({ ok, why }), or null
-//   suggested true when this is the selected lot's suggested slot
+//   slot        the live slot
+//   lotName     the selected lot's label, or null when none is selected
+//   check       offerFor().checkOf(slot) for the selected lot ({ ok, why }), or null. Not ok
+//               also covers "offered elsewhere first" (Sprint 10: the POD's own area has room).
+//   recommended true when this is the selected lot's recommended slot
+//   moving      the selected lot is already placed (button reads "Move … here")
+//   isCurrent   this is the slot the selected (placed) lot is in
+//   remark      Sprint 10c: the "AI remark" for an offered slot (offerFor().remarkOf), or null.
+//               Templated from the rule results in the prototype; no model call.
 //
 // First view:
 //   allowed      → "Put <lot> here" + "Something wrong with this slot?"
 //   not allowed  → the rule's reason + the same link
 //   placed today → what's there (correcting placed cargo is parked)
 //   no lot left  → straight to the correction
-export default function SlotSheet({ slot, lotName, check, suggested, lotById, onPlace, onApply, onUndo, onClose }) {
+export default function SlotSheet({ slot, lotName, check, remark, recommended, moving, isCurrent, lotById, onPlace, onApply, onUndo, onClose }) {
   const placed = slot.placed ?? [];
   const [view, setView] = useState(!lotName && !placed.length ? 'fix' : 'main');
   const [type, setType] = useState('');
@@ -67,15 +72,23 @@ export default function SlotSheet({ slot, lotName, check, suggested, lotById, on
 
           {view === 'main' && (
             <>
-              {lotName && check?.ok && (
+              {lotName && isCurrent && (
+                <div className="sheet-here"><strong>{lotName}</strong> is in this slot. Tap a green slot on the map to move it.</div>
+              )}
+              {lotName && !isCurrent && check?.ok && (
                 <>
-                  {suggested && <div className="sheet-note">Suggested slot</div>}
+                  {remark && (
+                    <div className={`sheet-ai ${recommended ? 'rec' : ''}`}>
+                      <span className="sheet-ai-tag">Note</span>
+                      <p>{remark}</p>
+                    </div>
+                  )}
                   <button className="t-btn t-btn-primary t-btn-block t-btn-big" onClick={onPlace}>
-                    Put {lotName} here
+                    {moving ? 'Move' : 'Put'} {lotName} here
                   </button>
                 </>
               )}
-              {lotName && check && !check.ok && (
+              {lotName && !isCurrent && check && !check.ok && (
                 <div className="sheet-no">
                   <span className="sheet-no-mark">✕</span>
                   <span>

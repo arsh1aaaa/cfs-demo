@@ -1,25 +1,30 @@
 import React, { createContext, useContext, useReducer } from 'react';
 import { AREAS, SLOTS, DOCK, BUILDING } from '../data/layout.js';
 import { CONTAINERS } from '../data/shipments.js';
-import { EVENTS, START_CURSOR, START_CLOCK } from '../data/events.js';
 import { buildLots } from '../data/derive.js';
-import { lotProfile, slotEligibility } from '../engine/rules.js';
-import { liveState } from '../engine/live.js';
+import { offerFor } from '../engine/live.js';
 
-// Live clerk flow (Sprint 7, brief v6). In memory only: reloading the page resets the demo.
+// Tally-driven flow (Sprint 10, brief v9). In memory only: reloading the page resets the demo.
 //
-// view: 'queue' | 'place' | 'rules'
-// cursor: how many of EVENTS have happened (the simulated cFMS feed).
-// placements: [{ lotId, slotId, at, by: 'suggested' | 'other' }], in the order they were made.
-// corrections: the clerk's slot corrections, keyed by slot id (one per slot).
+// view: 'tally'  mock of cFMS CFS Import Tally (the opening screen)
+//       'item'   mock of cFMS Tally – Cargo for one cargo item, with "Generate location plan"
+//       'place'  the place-cargo map for the whole container
+//       'rules'  read-only rules
+// placements: [{ lotId, slotId, at, by: 'recommended' | 'other', movedFrom? }], one per lot.
+// corrections: slot corrections, keyed by slot id (one per slot).
+// The Sprint 7–9 live queue and its event clock are hidden; their files are kept.
+
+const nowMinutes = () => {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
 
 const initialState = {
-  view: 'queue',
-  openContainerId: null,
+  view: 'tally',
+  prevView: 'tally',
+  containerId: CONTAINERS[0].id,
+  itemId: null,
   data: { building: BUILDING, areas: AREAS, slots: SLOTS, dock: DOCK, containers: CONTAINERS, lots: buildLots(CONTAINERS) },
-  cursor: START_CURSOR,
-  clock: Math.max(START_CLOCK, EVENTS[START_CURSOR - 1]?.time ?? 0),
-  lastEvent: null,
   placements: [],
   corrections: {},
 };
@@ -27,28 +32,32 @@ const initialState = {
 function reducer(state, action) {
   switch (action.type) {
     case 'NAVIGATE':
-      return { ...state, view: action.view };
+      return { ...state, view: action.view, prevView: state.view === 'rules' ? state.prevView : state.view };
+    case 'CLOSE_RULES':
+      return { ...state, view: state.prevView };
 
-    case 'NEXT_EVENT': {
-      const e = EVENTS[state.cursor];
-      if (!e) return state;
-      return { ...state, cursor: state.cursor + 1, clock: Math.max(state.clock, e.time), lastEvent: e };
-    }
-
-    case 'OPEN_CONTAINER':
-      return { ...state, view: 'place', openContainerId: action.containerId };
-    case 'BACK_TO_QUEUE':
-      return { ...state, view: 'queue', openContainerId: null };
+    case 'SELECT_CONTAINER':
+      return { ...state, containerId: action.containerId, itemId: null };
+    case 'OPEN_ITEM':
+      return { ...state, view: 'item', itemId: action.itemId };
+    case 'GENERATE_PLAN':
+      return { ...state, view: 'place' };
+    case 'BACK_TO_TALLY':
+      return { ...state, view: 'tally' };
 
     case 'PLACE': {
-      // Re-checked here with the same rules the screen uses, so state never holds an illegal placement.
+      // Places a lot, or moves an already-placed one. Re-checked with the same rules the map uses
+      // (the lot is lifted out of its old slot first), so state never holds an illegal placement.
       const { lotId, slotId, by } = action;
-      if (state.placements.some((p) => p.lotId === lotId)) return state;
-      const live = liveState(state.data, state.corrections, state.placements);
-      const lot = live.lotById[lotId];
-      const slot = live.slots.find((s) => s.id === slotId);
-      if (!lot || !slot || !slotEligibility(lotProfile(lot), slot, undefined).ok) return state;
-      return { ...state, placements: [...state.placements, { lotId, slotId, at: state.clock, by }] };
+      const lot = state.data.lots.find((l) => l.id === lotId);
+      if (!lot) return state;
+      const prev = state.placements.find((p) => p.lotId === lotId);
+      if (prev?.slotId === slotId) return state;
+      const offer = offerFor(lot, state.data, state.corrections, state.placements);
+      const slot = offer.slots.find((s) => s.id === slotId);
+      if (!slot || !offer.checkOf(slot).ok) return state;
+      const entry = { lotId, slotId, at: nowMinutes(), by, ...(prev ? { movedFrom: prev.slotId } : {}) };
+      return { ...state, placements: [...state.placements.filter((p) => p.lotId !== lotId), entry] };
     }
 
     case 'APPLY_CORRECTION':

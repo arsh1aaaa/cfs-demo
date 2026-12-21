@@ -1,115 +1,159 @@
-// The day's incoming containers: illustrative dummy bookings, not real. When each container
-// arrives and starts unstuffing is scripted in src/data/events.js (Sprint 7).
+// The day's incoming containers and their cargo items: illustrative dummy data, not real.
 //
-// Each incoming container carries a direction ('import' = unstuffing, 'export' = stuffing; used
-// only for the output "surfaces on" note) and an isLCL flag. Each booking carries:
-//   destination  final transshipment destination, from the import booking (null = not set).
-//                'Singapore' means local cargo: it goes to Local Cargo (LC) and never has an
-//                export job. Anything else is transshipment cargo.
-//   exportJob    export job number, known only once an export job has been opened in cFMS and
-//                linked to the import booking (null = not opened yet, or local cargo).
-// There is deliberately NO outgoing container number: it is assigned on the day of packing.
+// Sprint 10 (brief v9): the flow starts from the cFMS tally screens, so each cargo item (one B/L;
+// the engine calls it a booking) carries what the CFS Import Tally screen shows:
+//   bl          B/L number (shown)
+//   destination the POD (port of discharge) as a UN/LOCODE, e.g. 'MYPKG' (null = not set).
+//               The field keeps its old name inside the engine; every screen calls it POD.
+//               'SGSIN' (Singapore) means local cargo: it goes to Local Cargo (LC) and never has an
+//               export job. Any other POD is transshipment cargo.
+//   fdest       final destination, shown on the tally mock for information only
+//   exportJob   export job number, known only once an export job has been opened in cFMS and
+//               linked to the import booking (null = not opened yet, or local cargo)
+//   qty / pkg, wt (kg), cbm (M3), consignee, tally (tally status)
+//   isLongLength / isOddSize  the cargo type recorded at tally (LONG LENGTH / OVERSIZED)
+// The booking id (BKG-…) stays in the data but is never shown. There is no outgoing container number.
 //
-// The plan allocates cargo LOTS: the bookings of one incoming container that share a destination
-// and export job (see buildLots in src/data/derive.js).
+// The container order below is the order in the tally screen's container selector. It keeps the
+// happy flow demoable end to end: DEMU1000011 (first EJ-2412-007 lot) before DEMU1000027 (second).
 //
-// Rule cases covered (brief §4, v5):
-//   DEMU1000011  LCL, cargo for two destinations, so it splits into 2 lots:
-//                Jakarta on EJ-2412-007, and Ho Chi Minh (export job not opened yet)
-//   DEMU1000027  LCL: Jakarta on EJ-2412-007 (the same job from a second container, so the job's
-//                lots go in adjacent slots) + one booking with NO final destination (step 1 flag)
-//   DEMU1000032  long-length booking, so it must go to LL. Port Klang, EJ-2412-011
-//   DEMU1000084  over-height / odd-size booking, so it must go to ODD. Ho Chi Minh, no job yet
-//   DEMU1000048  final destination Singapore: local cargo, so it must go to LC, no export job
-//   DEMU1000053  24.6 CBM, barely fits a 25 CBM slot. Port Klang, EJ-2412-015
-//   DEMU1000069  Port Klang, no job, 23.0 CBM. (Sprint 7: reduced from 31.2 so the live happy
-//                flow never runs out of space; it takes the last free slot in 2TR3.)
+// Rule cases covered:
+//   DEMU1000011  LCL, cargo for two PODs, so it splits into 2 lots:
+//                IDJKT on EJ-2412-007, and VNCLI (export job not opened yet)
+//   DEMU1000048  POD SGSIN: local cargo, so it must go to LC, no export job
+//   DEMU1000027  LCL: IDJKT on EJ-2412-007 (same job from a second container, so the job's lots go
+//                in adjacent slots) + one item with NO POD
+//   DEMU1000032  long-length, so it must go to LL. MYPKG, EJ-2412-011; FDEST Kuala Lumpur (≠ POD)
+//   DEMU1000084  oversized, so it must go to ODD. VNCLI, no job yet
+//   DEMU1000053  24.6 CBM, barely fits a 25 CBM slot. MYPKG, EJ-2412-015
+//   DEMU1000069  MYPKG, no job, 23.0 CBM; takes the last free slot in 2TR3
 
-const b = (id, shipper, description, cbm, extra = {}) => ({
+export const POD_NAMES = {
+  IDJKT: 'Jakarta',
+  MYPKG: 'Port Klang',
+  VNCLI: 'Ho Chi Minh (Cat Lai)',
+  SGSIN: 'Singapore',
+};
+
+const b = (id, bl, consignee, description, qty, pkg, wt, cbm, extra = {}) => ({
   id,
-  shipper,
+  bl,
+  consignee,
   description,
+  qty,
+  pkg,
+  wt,
   cbm,
+  tally: 'OK',
   isLongLength: false,
   isOddSize: false,
   destination: null,
+  fdest: null,
   exportJob: null,
   ...extra,
 });
 
-const JKT = { destination: 'Jakarta' };
-const HCM = { destination: 'Ho Chi Minh' };
-const PKG = { destination: 'Port Klang' };
-const SIN = { destination: 'Singapore' };
+const JKT = { destination: 'IDJKT', fdest: 'JAKARTA' };
+const HCM = { destination: 'VNCLI', fdest: 'HOCHIMINH CAT LAI, VIETNAM' };
+const PKG = { destination: 'MYPKG', fdest: 'PORT KLANG' };
+const SIN = { destination: 'SGSIN', fdest: 'SINGAPORE' };
 
 export const CONTAINERS = [
   {
     id: 'DEMU1000011',
+    size: '40HC',
     direction: 'export',
     isLCL: true,
     bookings: [
-      b('BKG-24101', 'Harbourline Trading', 'Packaged electronics', 8.2, { ...JKT, exportJob: 'EJ-2412-007' }),
-      b('BKG-24102', 'Lumen Home Goods', 'Ceramic tiles, palletised', 9.6, { ...JKT, exportJob: 'EJ-2412-007' }),
-      b('BKG-24103', 'Northbay Apparel', 'Garments in cartons', 4.6, { ...HCM }),
-    ],
-  },
-  {
-    id: 'DEMU1000027',
-    direction: 'import',
-    isLCL: true,
-    bookings: [
-      b('BKG-24111', 'Kestrel Foods', 'Canned goods', 6.4, { ...JKT, exportJob: 'EJ-2412-007' }),
-      b('BKG-24112', 'Arden Stationery', 'Paper products', 5.1, { ...JKT, exportJob: 'EJ-2412-007' }),
-      b('BKG-24113', 'Pinecrest Hardware', 'Hand tools', 7.3), // no final destination
-    ],
-  },
-  {
-    id: 'DEMU1000032',
-    direction: 'export',
-    isLCL: false,
-    bookings: [
-      b('BKG-24121', 'Meridian Engineering', 'Steel pipe, 11.8 m long-length', 21.5, { ...PKG, exportJob: 'EJ-2412-011', isLongLength: true }),
-      b('BKG-24122', 'Meridian Engineering', 'Pipe fittings in crates', 6.0, { ...PKG, exportJob: 'EJ-2412-011' }),
-      b('BKG-24123', 'Meridian Engineering', 'Flanges and gaskets', 3.2, { ...PKG, exportJob: 'EJ-2412-011' }),
-    ],
-  },
-  {
-    id: 'DEMU1000084',
-    direction: 'import',
-    isLCL: false,
-    bookings: [
-      b('BKG-24161', 'Castellan Power', 'Transformer unit, 3.1 m high', 12.0, { ...HCM, isOddSize: true }),
-      b('BKG-24162', 'Castellan Power', 'Transformer spares, crated', 2.1, { ...HCM }),
+      b('BKG-24101', 'CFSBL2412101', 'HARBOURLINE TRADING PT', 'Packaged electronics', 42, 'CARTONS', 1850.4, 8.2, { ...JKT, exportJob: 'EJ-2412-007' }),
+      b('BKG-24102', 'CFSBL2412102', 'LUMEN HOME GOODS PT', 'Ceramic tiles, palletised', 8, 'PALLETS', 6120.0, 9.6, { ...JKT, exportJob: 'EJ-2412-007' }),
+      b('BKG-24103', 'CFSBL2412103', 'NORTHBAY APPAREL CO., LTD', 'Garments in cartons', 60, 'CARTONS', 702.5, 4.6, { ...HCM }),
     ],
   },
   {
     id: 'DEMU1000048',
+    size: '20GP',
     direction: 'import',
     isLCL: false,
     bookings: [
-      b('BKG-24131', 'Greenleaf Retail', 'Household cleaning supplies', 5.8, { ...SIN }),
-      b('BKG-24132', 'Greenleaf Retail', 'Kitchenware', 4.9, { ...SIN }),
-      b('BKG-24133', 'Greenleaf Retail', 'Bath textiles', 3.7, { ...SIN }),
+      b('BKG-24131', 'CFSBL2412131', 'GREENLEAF RETAIL PTE LTD', 'Household cleaning supplies', 120, 'CARTONS', 1410.0, 5.8, { ...SIN }),
+      b('BKG-24132', 'CFSBL2412132', 'GREENLEAF RETAIL PTE LTD', 'Kitchenware', 85, 'CARTONS', 990.3, 4.9, { ...SIN }),
+      b('BKG-24133', 'CFSBL2412133', 'GREENLEAF RETAIL PTE LTD', 'Bath textiles', 64, 'CARTONS', 512.8, 3.7, { ...SIN }),
+    ],
+  },
+  {
+    id: 'DEMU1000027',
+    size: '40HC',
+    direction: 'import',
+    isLCL: true,
+    bookings: [
+      b('BKG-24111', 'CFSBL2412111', 'KESTREL FOODS PT', 'Canned goods', 300, 'CARTONS', 4210.0, 6.4, { ...JKT, exportJob: 'EJ-2412-007' }),
+      b('BKG-24112', 'CFSBL2412112', 'ARDEN STATIONERY PT', 'Paper products', 55, 'CARTONS', 1320.7, 5.1, { ...JKT, exportJob: 'EJ-2412-007' }),
+      b('BKG-24113', 'CFSBL2412113', 'PINECREST HARDWARE', 'Hand tools', 18, 'CRATES', 2105.0, 7.3), // no POD
+    ],
+  },
+  {
+    id: 'DEMU1000032',
+    size: '40FR',
+    direction: 'export',
+    isLCL: false,
+    bookings: [
+      b('BKG-24121', 'CFSBL2412121', 'MERIDIAN ENGINEERING SDN. BHD.', 'Steel pipe, 11.8 m long-length', 24, 'BUNDLES', 9800.0, 21.5, { ...PKG, fdest: 'KUALA LUMPUR', exportJob: 'EJ-2412-011', isLongLength: true }),
+      b('BKG-24122', 'CFSBL2412122', 'MERIDIAN ENGINEERING SDN. BHD.', 'Pipe fittings in crates', 12, 'CRATES', 2400.0, 6.0, { ...PKG, fdest: 'KUALA LUMPUR', exportJob: 'EJ-2412-011' }),
+      b('BKG-24123', 'CFSBL2412123', 'MERIDIAN ENGINEERING SDN. BHD.', 'Flanges and gaskets', 6, 'CRATES', 980.0, 3.2, { ...PKG, fdest: 'KUALA LUMPUR', exportJob: 'EJ-2412-011' }),
+    ],
+  },
+  {
+    id: 'DEMU1000084',
+    size: '40OT',
+    direction: 'import',
+    isLCL: false,
+    bookings: [
+      b('BKG-24161', 'CFSBL2412161', 'CASTELLAN POWER JSC', 'Transformer unit, 3.1 m high', 1, 'PACKAGE', 7400.0, 12.0, { ...HCM, isOddSize: true }),
+      b('BKG-24162', 'CFSBL2412162', 'CASTELLAN POWER JSC', 'Transformer spares, crated', 4, 'CRATES', 610.0, 2.1, { ...HCM }),
     ],
   },
   {
     id: 'DEMU1000053',
+    size: '40HC',
     direction: 'export',
     isLCL: false,
     bookings: [
-      b('BKG-24141', 'Solace Furniture', 'Flat-pack furniture', 11.2, { ...PKG, exportJob: 'EJ-2412-015' }),
-      b('BKG-24142', 'Solace Furniture', 'Upholstered chairs', 8.9, { ...PKG, exportJob: 'EJ-2412-015' }),
-      b('BKG-24143', 'Solace Furniture', 'Table tops, crated', 4.5, { ...PKG, exportJob: 'EJ-2412-015' }),
+      b('BKG-24141', 'CFSBL2412141', 'SOLACE FURNITURE SDN. BHD.', 'Flat-pack furniture', 140, 'CARTONS', 3350.0, 11.2, { ...PKG, exportJob: 'EJ-2412-015' }),
+      b('BKG-24142', 'CFSBL2412142', 'SOLACE FURNITURE SDN. BHD.', 'Upholstered chairs', 48, 'CARTONS', 1180.0, 8.9, { ...PKG, exportJob: 'EJ-2412-015' }),
+      b('BKG-24143', 'CFSBL2412143', 'SOLACE FURNITURE SDN. BHD.', 'Table tops, crated', 10, 'CRATES', 905.0, 4.5, { ...PKG, exportJob: 'EJ-2412-015' }),
     ],
   },
   {
     id: 'DEMU1000069',
+    size: '40HC',
     direction: 'import',
     isLCL: false,
     bookings: [
-      b('BKG-24151', 'Vantage Auto Parts', 'Brake assemblies', 12.4, { ...PKG }),
-      b('BKG-24152', 'Vantage Auto Parts', 'Tyres, stacked', 8.6, { ...PKG }),
-      b('BKG-24153', 'Vantage Auto Parts', 'Filters in cartons', 2.0, { ...PKG }),
+      b('BKG-24151', 'CFSBL2412151', 'VANTAGE AUTO PARTS SDN. BHD.', 'Brake assemblies', 95, 'CARTONS', 3720.0, 12.4, { ...PKG }),
+      b('BKG-24152', 'CFSBL2412152', 'VANTAGE AUTO PARTS SDN. BHD.', 'Tyres, stacked', 160, 'PIECES', 2560.0, 8.6, { ...PKG }),
+      b('BKG-24153', 'CFSBL2412153', 'VANTAGE AUTO PARTS SDN. BHD.', 'Filters in cartons', 40, 'CARTONS', 310.0, 2.0, { ...PKG }),
     ],
   },
 ];
+
+// Cargo type as recorded at tally (cFMS labels).
+export const cargoTypeLabel = (bk) => (bk.isLongLength ? 'LONG LENGTH' : bk.isOddSize ? 'OVERSIZED' : 'GENERAL');
+
+// Sprint 10b: the extra fields the Tally – Cargo mock shows, derived so they stay consistent with
+// the item. Illustrative only. The BKG number appears on this cFMS mock only; never on our screens.
+const PKG_SHORT = { CARTONS: 'CTNS', PALLETS: 'PLTS', CRATES: 'CRTS', BUNDLES: 'BDLS', PIECES: 'PCS', PACKAGE: 'PKG' };
+export function tallyDetail(bk) {
+  const n = bk.id.replace(/\D/g, '');
+  // Package breakdown as counted at tally: stacks of up to 40, filling T1, T2, …
+  const breakdown = [];
+  for (let left = bk.qty; left > 0 && breakdown.length < 21; left -= 40) breakdown.push(Math.min(40, left));
+  const shipper = bk.consignee.split(/\s+/).slice(0, 2).join(' ');
+  return {
+    bkg: `IBK01026${n.padStart(7, '0')}`,
+    pkgUnit: bk.pkg.replace(/S$/, '') + '(S)', // MN column, e.g. CARTON(S)
+    description: `${bk.qty} ${PKG_SHORT[bk.pkg] ?? bk.pkg} = ${bk.description.toUpperCase()}\nAS PER PO# 08${n}-71\nNET WEIGHT: ${bk.wt} KGS`,
+    marking: `${shipper}\n${bk.fdest ?? 'N/M'}\nC/NO. 1-${bk.qty}`,
+    breakdown,
+  };
+}

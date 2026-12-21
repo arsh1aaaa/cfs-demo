@@ -4,11 +4,11 @@
 // destination and export job; see buildLots in src/data/derive.js). The four ordered rules
 // (brief §3, §5, v5):
 //   1. Zone eligibility     long-length → LL; over-height / odd-size → ODD; local cargo (final
-//                           destination Singapore) → LC; everything else → CB or 2TR. STAGE, KIOSK,
+//                           POD Singapore) → LC; everything else → CB or 2TR. STAGE, KIOSK,
 //                           HRS and the office are not slots at all, so they can never be targets.
 //   2. Lot fits slot        one lot per slot; the slot must be free or partly available with enough
-//                           CBM left; cargo for different destinations never shares a slot.
-//   3. Destination & job    each physical area (CB1, 2TR2 …) is held by one final destination for
+//                           CBM left; cargo for different PODs never shares a slot.
+//   3. POD & job    each physical area (CB1, 2TR2 …) is held by one final destination for
 //      grouping             the day. Preference: next to the same export job → an area already held
 //                           by the lot's destination → an unclaimed area → (last resort) another
 //                           destination's area, marked shared. Lots with no destination skip it.
@@ -73,13 +73,13 @@ export function slotEligibility(profile, slot, takenBy) {
   }
   if (slot.status === 'partial') {
     if (!profile.destination) {
-      return { ok: false, rule: 'mix', why: 'Partly filled: cargo with no final destination never shares a slot' };
+      return { ok: false, rule: 'mix', why: 'Partly filled: cargo with no POD never shares a slot' };
     }
     if (slot.existingDestination && slot.existingDestination !== profile.destination) {
       return {
         ok: false,
         rule: 'mix',
-        why: `Holds ${slot.existingDestination} cargo: different destinations never share a slot`,
+        why: `Holds ${slot.existingDestination} cargo: different PODs never share a slot`,
       };
     }
   }
@@ -111,7 +111,7 @@ export function distanceToDock(slot, dock) {
   return r1(Math.hypot(cx - px, cy - dock.y));
 }
 
-// ---------- Rule 3: destination & job grouping ----------
+// ---------- Rule 3: POD & job grouping ----------
 
 // Two slots are next to each other when they are in the same area and share an edge.
 export function adjacent(a, b) {
@@ -124,7 +124,7 @@ export function adjacent(a, b) {
   return (xTouch && yOverlap) || (yTouch && xOverlap);
 }
 
-// Which final destinations hold each area: from cargo already in its slots (yesterday's) and
+// Which PODs hold each area: from cargo already in its slots (yesterday's) and
 // from lots planned there. Lots with no destination never claim an area.
 //   returns { [areaId]: Set(destination) }
 export function areaHolders(slots, assignments = [], profileById = {}, exceptLotId = null) {
@@ -147,7 +147,7 @@ export function areaHolders(slots, assignments = [], profileById = {}, exceptLot
 //   tier 0  next to the rest of the lot's export job (in an area its destination holds)
 //   tier 1  in an area already held by the lot's destination
 //   tier 2  in an area no destination holds (the lot's destination will then hold it)
-//   tier 3  in another destination's area: shared, last resort
+//   tier 3  in another POD's area: shared, last resort
 //   null    the lot has no destination, so rule 3 doesn't apply
 // jobSlots = slots holding the lot's export-job mates.
 export function groupingTier(profile, slot, holders, jobSlots = []) {
@@ -182,7 +182,7 @@ export function jobMateSlots(profile, plan, profileById) {
 // One sentence describing the rule-3 outcome of putting `profile` in `slot`.
 export function groupingText(profile, slot, g, { poolSize = null, firstOwn = false } = {}) {
   if (g.tier === null) {
-    return 'Destination & job grouping: not applied. No final destination, so placed by cargo type only; it does not claim an area.';
+    return 'POD & job grouping: not applied. No POD, so placed by cargo type only; it does not claim an area.';
   }
   const d = profile.destination;
   const n = poolSize != null && poolSize > 1 ? ` (${poolSize} such slots)` : '';
@@ -190,13 +190,13 @@ export function groupingText(profile, slot, g, { poolSize = null, firstOwn = fal
   const jobPlaced = g.jobSlots?.length > 0;
   switch (g.tier) {
     case 0:
-      return `Destination & job grouping: next to the rest of ${job} in ${slot.area}, held by ${d}${n}.`;
+      return `POD & job grouping: next to the rest of ${job} in ${slot.area}, held by ${d}${n}.`;
     case 1:
-      return `Destination & job grouping: ${slot.area} is already held by ${d}${job && jobPlaced ? `; no free slot next to the rest of ${job}` : ''}${n}.`;
+      return `POD & job grouping: ${slot.area} is already held by ${d}${job && jobPlaced ? `; no free slot next to the rest of ${job}` : ''}${n}.`;
     case 2:
-      return `Destination & job grouping: ${firstOwn ? `no area held by ${d} had a slot that fits` : `no area held by ${d} yet`}, so it takes ${slot.area}, which no destination held. ${slot.area} is now held by ${d}${n}.`;
+      return `POD & job grouping: ${firstOwn ? `no area held by ${d} had a slot that fits` : `no area held by ${d} yet`}, so it takes ${slot.area}, which no POD held. ${slot.area} is now held by ${d}${n}.`;
     default:
-      return `Destination & job grouping: shared area. No ${d} or unclaimed area had a slot that fits, so it shares ${slot.area} with ${andList(g.others)}${n}.`;
+      return `POD & job grouping: shared area. No ${d} or unclaimed area had a slot that fits, so it shares ${slot.area} with ${andList(g.others)}${n}.`;
   }
 }
 
@@ -253,8 +253,8 @@ function unallocatedReason(profile, inZone, taken) {
   if (clash.length) {
     parts.push(
       profile.destination
-        ? `${clash.map((s) => s.id).join(', ')} ${clash.length > 1 ? 'have' : 'has'} room but ${clash.length > 1 ? 'hold' : 'holds'} another destination's cargo (different destinations never share a slot)`
-        : `${clash.map((s) => s.id).join(', ')} ${clash.length > 1 ? 'are' : 'is'} partly filled, and cargo with no final destination never shares a slot`
+        ? `${clash.map((s) => s.id).join(', ')} ${clash.length > 1 ? 'have' : 'has'} room but ${clash.length > 1 ? 'hold' : 'holds'} another POD's cargo (different PODs never share a slot)`
+        : `${clash.map((s) => s.id).join(', ')} ${clash.length > 1 ? 'are' : 'is'} partly filled, and cargo with no POD never shares a slot`
     );
   }
   return parts.join('. ') + '.';
@@ -288,7 +288,7 @@ export function generatePlan(lots, slots, { priorJobSlots = {} } = {}) {
       continue;
     }
 
-    // Rule 3: keep only the best-ranked slots for destination & job grouping.
+    // Rule 3: keep only the best-ranked slots for POD & job grouping.
     const jobSlots = p.exportJob
       ? (priorJobSlots[p.exportJob] ?? []).concat(
           Object.entries(slotOfLot).filter(([lid]) => profileById[lid].exportJob === p.exportJob).map(([, sid]) => slotById[sid])
@@ -336,15 +336,15 @@ export function generatePlan(lots, slots, { priorJobSlots = {} } = {}) {
       text = `Fits slot: the only suitable ${zonesTxt} slot, ${fitTxt}`;
     } else if (g.tier === null) {
       short = 'Tie-breaker';
-      text = `No final destination, so placed by cargo type only. Tie-breaker (placeholder): closest fit of ${m} suitable slots, ${fitTxt}`;
+      text = `No POD, so placed by cargo type only. Tie-breaker (placeholder): closest fit of ${m} suitable slots, ${fitTxt}`;
     } else if (narrowed) {
-      short = g.tier === 0 ? 'Job group' : 'Destination';
+      short = g.tier === 0 ? 'Job group' : 'POD';
       text =
         g.tier === 0
-          ? `Destination & job grouping: next to the rest of ${p.exportJob} in ${slot.area}, held by ${p.destination}. Fits slot: ${fitTxt}`
+          ? `POD & job grouping: next to the rest of ${p.exportJob} in ${slot.area}, held by ${p.destination}. Fits slot: ${fitTxt}`
           : g.tier === 1
-            ? `Destination & job grouping: ${slot.area} is held by ${p.destination}. Fits slot: ${fitTxt}`
-            : `Destination & job grouping: ${slot.area} was unclaimed and is now held by ${p.destination}. Fits slot: ${fitTxt}`;
+            ? `POD & job grouping: ${slot.area} is held by ${p.destination}. Fits slot: ${fitTxt}`
+            : `POD & job grouping: ${slot.area} was unclaimed and is now held by ${p.destination}. Fits slot: ${fitTxt}`;
     } else {
       short = 'Tie-breaker';
       text = `Tie-breaker (placeholder): closest fit of ${m} suitable slots, ${fitTxt}`;
@@ -362,12 +362,12 @@ export function generatePlan(lots, slots, { priorJobSlots = {} } = {}) {
             : g.tier === 1
               ? `${slot.area} is held by ${p.destination}. ${fitsTxt}`
               : g.tier === 2
-                ? `${anyOwnArea ? `No area held by ${p.destination} had room` : `No area is held by ${p.destination} yet`}, so it takes ${slot.area}, which no destination held. ${fitsTxt}`
-                : `No final destination, so placed by cargo type only (closest fit). ${fitsTxt}`;
+                ? `${anyOwnArea ? `No area held by ${p.destination} had room` : `No area is held by ${p.destination} yet`}, so it takes ${slot.area}, which no POD held. ${fitsTxt}`
+                : `No POD, so placed by cargo type only (closest fit). ${fitsTxt}`;
 
     const trace = [
       `Zone eligibility: ${p.label} cargo → ${zonesTxt} (${inZone.length} slots).`,
-      `Lot fits slot: ${m} of ${inZone.length} slots have ≥ ${p.cbm} CBM available and no other destination's cargo.`,
+      `Lot fits slot: ${m} of ${inZone.length} slots have ≥ ${p.cbm} CBM available and no other POD's cargo.`,
       groupTxt,
       pool.length > 1
         ? `Tie-breaker (${TIEBREAKER_NOTE}): closest fit of ${pool.length} → ${slot.id}, ${spare} CBM spare.`
@@ -402,8 +402,8 @@ export function generatePlan(lots, slots, { priorJobSlots = {} } = {}) {
 export function chosenSlotReason(profile, slot, by, previousSlotId, g) {
   const trace = [
     `Zone eligibility: ${profile.label} cargo → ${orList(profile.zones)}; ${slot.zone} is allowed.`,
-    `Lot fits slot: ${profile.cbm} of ${slot.availableCbm} CBM available, no other destination's cargo.`,
-    g ? groupingText(profile, slot, g) : 'Destination & job grouping: not checked.',
+    `Lot fits slot: ${profile.cbm} of ${slot.availableCbm} CBM available, no other POD's cargo.`,
+    g ? groupingText(profile, slot, g) : 'POD & job grouping: not checked.',
     by.tieText ?? `Tie-breaker: not applied. The slot was chosen by the reviewer.`,
   ];
   if (previousSlotId) trace.push(`Previously proposed: ${previousSlotId}.`);

@@ -12,7 +12,7 @@ const RULES = [
         <ul className="rule-points">
           <li>Long-length cargo → <strong>Long Length Storage (LL)</strong></li>
           <li>Over-height / odd-size cargo → <strong>Odd Size (ODD)</strong></li>
-          <li>Local cargo (final destination Singapore) → <strong>Local Cargo (LC)</strong></li>
+          <li>Local cargo (POD Singapore, SGSIN) → <strong>Local Cargo (LC)</strong></li>
           <li>All other cargo → <strong>Cargo Bay (CB)</strong> or <strong>2 Tier Rack (2TR)</strong></li>
         </ul>
         <p>
@@ -27,28 +27,28 @@ const RULES = [
     body: (
       <p>
         Each cargo lot takes one slot that can hold it (by CBM), using the latest slot state: the system
-        reading, the clerk's corrections and everything placed so far today. Cargo for different final
-        destinations never shares a slot, and cargo with no final destination never goes into a partly filled slot.
+        reading, the clerk's corrections and everything placed so far today. Cargo for different
+        PODs never shares a slot, and cargo with no POD never goes into a partly filled slot.
       </p>
     ),
   },
   {
-    name: 'Destination & job grouping',
+    name: 'POD & job grouping',
     body: (
       <>
         <p>
-          Each area (CB1, 2TR2 …) is held by one <strong>final destination</strong>: cargo already there
+          Each area (CB1, 2TR2 …) is held by one <strong>POD</strong> (port of discharge): cargo already there
           holds it, and the first lot placed in an unclaimed area claims it. A lot goes, in order of preference:
         </p>
         <ol className="rule-points">
-          <li>next to the rest of its <strong>export job</strong>, in an area its destination holds;</li>
-          <li>anywhere in an area its destination already holds;</li>
-          <li>in an area no destination holds yet;</li>
-          <li>only if nothing else fits, in another destination's area. The map marks that area as <strong>shared</strong>.</li>
+          <li>next to the rest of its <strong>export job</strong>, in an area its POD holds;</li>
+          <li>anywhere in an area its POD already holds;</li>
+          <li>in an area no POD holds yet;</li>
+          <li>only if nothing else fits, in another POD's area. The map marks that area as <strong>shared</strong>.</li>
         </ol>
         <p>
-          Transshipment cargo whose export job isn't opened yet still goes to its destination's area, without a job
-          group. Cargo with no final destination is placed by cargo type only and never claims an area.
+          Transshipment cargo whose export job isn't opened yet still goes to its POD's area, without a job
+          group. Cargo with no POD is placed by cargo type only and never claims an area.
         </p>
       </>
     ),
@@ -78,7 +78,7 @@ export default function RulesView() {
       <SectionBar title="Active allocation rules" tone="green" right={<span>Read-only</span>} />
       <div className="panel">
         <p className="framing-caption">
-          When a container starts unstuffing, the rules engine applies these in order to each of its cargo lots (the bookings of one incoming container that share a final destination and export job) and suggests one slot per lot. “Why this slot?” names the rule that decided it.
+          When the tally clerk taps Generate location plan, the rules engine applies these in order to each cargo lot of that container (its cargo items that share a POD and export job) and recommends one slot per lot. The map only offers slots in the best group that has room: the POD's own areas first. “Why this slot?” names the rule that decided it.
         </p>
         <ol className="rules-list">
           {RULES.map((r, i) => (

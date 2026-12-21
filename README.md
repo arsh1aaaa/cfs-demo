@@ -2,9 +2,9 @@
 
 This is a local-only demo of live cargo location planning for a container freight station, built for a tally/sorting clerk using a landscape tablet on the floor.
 
-There's no next-day list of what will be unstuffed. When a container's unstuffing starts in cFMS, the system suggests a slot for each of its cargo lots. The clerk taps **Placed** to accept the suggestion, or picks another slot. Cargo is grouped by **final destination**, which comes from the import booking, and by **export job** once one has been opened.
+The flow starts in cFMS. The tally clerk opens a container in the CFS Import Tally screen, opens a cargo item, and taps a new **Generate location plan** button at the bottom of the Tally – Cargo screen. That opens a floor-plan map for all the cargo unstuffed from the container, with a recommended slot for each lot. The clerk taps a slot and confirms. Cargo is grouped by **POD** (port of discharge), and by **export job** once one has been opened. Booking numbers are never shown.
 
-The prototype uses dummy data and has no backend. The cFMS event feed is simulated. It isn't production software. The spec is `cfs-prototype-brief.md` (v6), and the sprint-by-sprint plan and decisions are in `Sprints/`.
+The prototype uses dummy data and has no backend. The two cFMS screens are mocks that show only what the demo needs. It isn't production software. The spec is `cfs-prototype-brief.md` (v9), and the sprint-by-sprint plan and decisions are in `Sprints/`.
 
 ## Run it
 
@@ -19,34 +19,39 @@ Open http://localhost:5173. The screens are designed for a landscape tablet (abo
 
 ## Demo script (about 5 minutes)
 
-1. **The live queue.** The app opens at 08:00.
-   - **DEMU1000011** is under *Needs location*, because its unstuffing started at 07:55.
-   - DEMU1000048 is under *Arrived – not started*.
-   - There's no retrieve, confirm or verify step, and no list of what's been placed: placed cargo shows on the map, and the record lives in cFMS.
-2. **Place DEMU1000011.** Tap the card. The map is on the left and the container's two cargo lots are on the right. The first lot is selected automatically.
-   - **EJ-2412-007 · Jakarta** is suggested for **CB2-02**. The slot pulses and its area is outlined. Every other slot this lot is allowed into has a green outline. Tap *Why this slot?* to see "CB2 is held by Jakarta".
-   - Tap **CB1-04** on the map. The sheet says EJ-2412-007 can't go there, because it holds Ho Chi Minh cargo and different destinations never share a slot. Close it; nothing was placed.
-   - Tap *Placed*. The second lot is selected, and the highlights move to its suggestion, **CB1-04**. Ho Chi Minh cargo can join the Ho Chi Minh cargo already there. Tap *Placed*, then *Back to queue*.
-3. **Next event.** Tap *Next event* in the header. The clock moves to 08:10 and DEMU1000048 starts unstuffing. Its Singapore cargo is local cargo, so it's suggested for LC. Place it.
-4. **The job groups across containers.** Tap *Next event* three times. DEMU1000027 arrives, DEMU1000032 arrives, then DEMU1000027 starts unstuffing. Open DEMU1000027:
-   - Its EJ-2412-007 lot is suggested for **CB2-03**, next to the lot placed earlier from DEMU1000011. Place it, and the map draws one labelled outline around the job.
-   - The other lot, tagged **Destination not set**, is now selected. Put it somewhere other than the suggestion: tap any green-outlined slot, then *Put Destination not set here*. The card shows "slot chosen by clerk".
-5. **Correct a slot.** Tap *Next event* (DEMU1000032 starts unstuffing) and open it. The long-length lot is suggested for LL-2-01.
-   - Tap **LL-2-01** on the map, then *Something wrong with this slot?* → *Blocked* → *Equipment* → *Save*. No long-length slot is left, and the card says so.
-   - Tap LL-2-01 again: the sheet says the lot can't go there because the slot is blocked. Tap *Something wrong with this slot?* → *Undo correction*. The suggestion comes back. Place it.
-6. **Play out the day.** Keep tapping *Next event* and placing each container until the button reads *End of scripted day*. Both Needs location and Arrived are then empty, and the map shows all 9 lots placed.
-7. **Rules.** Tap *Rules* in the header to see the four rules in order, read-only.
+Map colours, with a lot selected: **blue** = the recommended slot, **green** = other slots this lot can go into, **black** = not available (full, blocked, or not offered to this lot), with no text. Only the areas with a blue or green slot keep their outline and their POD band. With no lot selected, slots with room are white and full ones black.
+
+Tapping a blue or green slot shows a short **Note** explaining the choice. The clerk just sees "Note"; in production the note would be AI-generated. In the prototype this remark is written from the rules engine's result, with no model call: say so when presenting. In production a model would phrase it from the same rule results.
+
+1. **The tally screen.** The app opens on a mock of the cFMS **CFS Import Tally** screen for **DEMU1000011**. It shows three cargo items, each with its cargo type, tally status, B/L, POD, quantity, weight, M3, FDEST and consignee. There's no queue and no booking numbers.
+2. **Generate the plan.** Tap **ITEM 1**. The Tally – Cargo pop-up opens over the list, laid out like the real cFMS screen: the header table, photo buttons, item fields and package breakdown. *Prev / Next* step through the items. Tap the blue **Generate location plan** button next to *Save*. The map opens for all the cargo in the container, with item 1's lot (**EJ-2412-007 · IDJKT**) selected.
+   - **CB2-02** is blue (recommended). The other IDJKT slots that fit are green. Everything else is black: while the IDJKT area has room, nothing else is offered.
+   - Tap **CB2-03** (green). The note says it can go here, but CB2-02 is a closer fit. Close it.
+   - Tap **CB1-04**. The sheet says EJ-2412-007 can't go there, because it holds VNCLI cargo and different PODs never share a slot. Close it.
+   - Tap **CB2-02**. The note says why it's the best fit. Tap *Put EJ-2412-007 here*. The card shows "✓ In CB2-02". The second lot (VNCLI) is selected automatically: **CB1-04** is blue and only **CB1-03** is green. Tap CB1-04 and confirm.
+   - Tap *Back to tally*. Each item now shows its **LOCATION**.
+3. **Move a lot.** The VNCLI cargo actually went into the next bay. Open **ITEM 3** → *Generate location plan*. Tap the VNCLI card, tap **CB1-03**, then *Move … here*. The card shows "moved from CB1-04", and CB1-04 frees up. Go back to the tally.
+4. **Local cargo.** Pick **DEMU1000048** in the container selector, open its item and generate the plan. Its SGSIN cargo is local cargo, so it's recommended for LC. Place it.
+5. **The job groups across containers.** Pick **DEMU1000027**, open item 1 and generate the plan.
+   - Its EJ-2412-007 lot is recommended for **CB2-03**, next to the lot from DEMU1000011. Place it, and the map draws one labelled outline around the job.
+   - The other lot, **POD not set**, is selected next. It has no POD, so every slot that fits is green. Put it in a green slot other than the recommendation, e.g. **CB3-02**.
+6. **Correct a slot.** Pick **DEMU1000032** and generate the plan. Its long-length lot is recommended for **LL-2-01**. Its FDEST (Kuala Lumpur) differs from its POD (MYPKG): FDEST is information only.
+   - Tap **LL-2-01** → *Something wrong with this slot?* → *Blocked* → *Equipment* → *Save*. No long-length slot is left, and the card says so.
+   - Tap LL-2-01 again: the sheet says the lot can't go there because the slot is blocked. Tap *Something wrong with this slot?* → *Undo correction*. The recommendation comes back. Place it.
+7. **Play out the day.** Do the same for DEMU1000084 (oversized, so it goes to ODD), DEMU1000053 and DEMU1000069.
+8. **Rules.** Tap *Rules* in the header to see the four rules in order, read-only.
 
 ## Where things are
 
 | Area | Files |
 |---|---|
 | Warehouse layout and dummy shipments | `src/data/layout.js`, `src/data/shipments.js` |
-| Scripted cFMS events (arrivals, unstuffing starts) | `src/data/events.js` |
 | Cargo lots and the live slot state | `src/data/derive.js` (`buildLots`, `liveSlots`) |
-| Rules engine (zone → fits slot → destination & job grouping → placeholder tie-breaker) | `src/engine/rules.js` |
-| Live suggestions for one container | `src/engine/live.js` |
-| App state (one reducer) and the queue | `src/state/AppState.jsx`, `src/state/selectors.js` |
+| Rules engine (zone → fits slot → POD & job grouping → placeholder tie-breaker) | `src/engine/rules.js` |
+| Live recommendations and offered slots for one container | `src/engine/live.js` (`suggestionsFor`, `offerFor`) |
+| App state (one reducer) | `src/state/AppState.jsx` |
+| cFMS mocks (CFS Import Tally, Tally – Cargo) | `src/components/cfms/` |
 | Floor-plan map, plain SVG from a coordinates table (APEX-portable) | `src/components/map/FloorPlanMap.jsx` |
-| Screens | `src/components/live/` (header, queue, place cargo, slot sheet), `src/components/RulesView.jsx` |
+| Map screens | `src/components/live/` (header, place cargo, slot sheet), `src/components/RulesView.jsx` |
+| Hidden live queue and scripted events (Sprints 7–9, not wired in) | `src/components/live/QueueScreen.jsx`, `src/state/selectors.js`, `src/data/events.js` |
 | Parked batch screens and the simulated Ask AI (Sprints 1–6, not wired in) | `src/components/home/`, `src/components/plan/`, `src/ai/` |

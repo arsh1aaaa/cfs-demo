@@ -81,14 +81,14 @@ export const AREAS = [
 // existingDestination = final destination of the cargo already in the slot (from yesterday).
 // That cargo holds its area for that destination (rule 3), and a partly available slot never
 // takes another destination's cargo (rule 2). Day-one holders:
-//   CB1 → Ho Chi Minh, CB2 and 2TR2 → Jakarta, 2TR3 → Port Klang. Other areas are unclaimed.
+//   CB1 → VNCLI, CB2 and 2TR2 → IDJKT, 2TR3 → MYPKG (POD codes). Other areas are unclaimed.
 const CURRENT_STATE = {
   'CB1-01': { status: 'occupied', maxCbm: 34 },
-  'CB1-02': { status: 'occupied', existingDestination: 'Ho Chi Minh' },
+  'CB1-02': { status: 'occupied', existingDestination: 'VNCLI' },
   // Partly occupied by Ho Chi Minh cargo: 24 CBM free. Jakarta cargo that would fit by size is
   // refused here (different destinations never share a slot); Ho Chi Minh cargo may join it.
-  'CB1-04': { status: 'partial', availableCbm: 24, existingDestination: 'Ho Chi Minh' },
-  'CB2-01': { status: 'occupied', existingDestination: 'Jakarta' },
+  'CB1-04': { status: 'partial', availableCbm: 24, existingDestination: 'VNCLI' },
+  'CB2-01': { status: 'occupied', existingDestination: 'IDJKT' },
   'CB2-04': { status: 'occupied' },
   'CB2-06': { status: 'occupied' },
   'CB3-01': { status: 'occupied' },
@@ -96,10 +96,10 @@ const CURRENT_STATE = {
   '2TR2-01': { status: 'occupied' },
   '2TR2-02': { status: 'occupied' },
   '2TR2-04': { status: 'occupied' },
-  '2TR2-05': { status: 'partial', availableCbm: 14, existingDestination: 'Jakarta' },
+  '2TR2-05': { status: 'partial', availableCbm: 14, existingDestination: 'IDJKT' },
   '2TR2-06': { status: 'occupied' },
   '2TR2-08': { status: 'occupied' },
-  '2TR3-01': { status: 'occupied', existingDestination: 'Port Klang' },
+  '2TR3-01': { status: 'occupied', existingDestination: 'MYPKG' },
   '2TR3-04': { status: 'occupied' },
   '2TR3-05': { status: 'occupied' },
   '2TR3-07': { status: 'occupied' },

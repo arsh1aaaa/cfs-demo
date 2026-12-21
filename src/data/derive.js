@@ -9,7 +9,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 // Final destination 'Singapore' = local cargo (goes to LC, never has an export job). Any other
 // destination = transshipment cargo; if it has no export job, the job hasn't been opened yet.
-export const LOCAL_DESTINATION = 'Singapore';
+export const LOCAL_DESTINATION = 'SGSIN'; // POD code for Singapore
 export const isLocal = (destination) => destination === LOCAL_DESTINATION;
 
 // Booking-level cargo kind, for step 1 and the panels.
@@ -64,14 +64,14 @@ export function buildLots(containers) {
 // How a lot is named. A location is labelled by export job and destination; the incoming
 // container is only ever secondary ("Unstuffed from …").
 export function lotLabel(lot) {
-  if (!lot.destination) return 'Destination not set';
+  if (!lot.destination) return 'POD not set';
   if (isLocal(lot.destination)) return `${lot.destination} · local cargo`;
   return lot.exportJob ? `${lot.exportJob} · ${lot.destination}` : `${lot.destination} · export job not opened`;
 }
 
 // Two short lines for a map slot.
 export function lotTags(lot) {
-  if (!lot.destination) return ['Destination', 'not set'];
+  if (!lot.destination) return ['POD', 'not set'];
   if (isLocal(lot.destination)) return [lot.destination, 'Local cargo'];
   return lot.exportJob ? [lot.exportJob, lot.destination] : [lot.destination, 'Job not opened'];
 }
