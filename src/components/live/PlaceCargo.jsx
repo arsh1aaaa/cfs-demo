@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react';
 import { useAppState } from '../../state/AppState.jsx';
 import { fmtTime } from '../../data/events.js';
 import { isLocal, containerTotals } from '../../data/derive.js';
+import { lotProfile, slotEligibility } from '../../engine/rules.js';
 import { liveState, suggestionsFor, eligibleFor } from '../../engine/live.js';
 import FloorPlanMap, { destColor } from '../map/FloorPlanMap.jsx';
-import CorrectionSheet from './CorrectionSheet.jsx';
+import SlotSheet from './SlotSheet.jsx';
 
-// Place cargo (Sprint 7): one container at a time. Map on the left, its cargo lots on the right.
-// Replaces Verify space, the Plan view and the Reviewer panel.
+// Place cargo (Sprints 7–8): one container at a time. Map on the left, its cargo lots on the right.
+// One lot is selected at a time. The map shows its suggested slot and every other slot it is
+// allowed into. Placed = the suggested slot, in one tap. Somewhere else = tap the slot on the map,
+// which opens the slot sheet (Sprint 8: there is no "Other" mode).
 
 function lotTitle(lot) {
   if (!lot.destination) return 'Destination not set';
@@ -17,8 +20,7 @@ function lotTitle(lot) {
 
 export default function PlaceCargo() {
   const { state, dispatch } = useAppState();
-  const [focusId, setFocusId] = useState(null);
-  const [pickId, setPickId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [whyId, setWhyId] = useState(null);
   const [sheetSlotId, setSheetSlotId] = useState(null);
 
@@ -39,37 +41,31 @@ export default function PlaceCargo() {
 
   if (!container) return null;
 
-  const focus = unplaced.find((l) => l.id === focusId) ?? unplaced[0] ?? null;
-  const picking = pickId ? lots.find((l) => l.id === pickId) : null;
-  const eligible = picking ? eligibleFor(picking, live) : [];
+  // The first unplaced lot is selected automatically; tapping a card switches to it.
+  const selected = unplaced.find((l) => l.id === selectedId) ?? unplaced[0] ?? null;
+  const selectedSlotId = selected ? sugg.byLot[selected.id]?.slotId : null;
+  const allowed = selected ? eligibleFor(selected, live) : [];
 
+  // Map highlights: the selected lot's suggestion pulses, its other allowed slots get a light
+  // outline, and the other lots' suggestions stay dashed.
   const highlight = {};
-  if (picking) {
-    for (const s of eligible) highlight[s.id] = 'eligible';
-  } else {
-    for (const l of unplaced) {
-      const a = sugg.byLot[l.id];
-      if (a) highlight[a.slotId] = l.id === focus?.id ? 'focus' : highlight[a.slotId] ?? 'suggest';
-    }
+  for (const s of allowed) highlight[s.id] = 'allowed';
+  for (const l of unplaced) {
+    const a = sugg.byLot[l.id];
+    if (a && l.id !== selected?.id) highlight[a.slotId] = 'suggest';
   }
-  const focusSlot = !picking && focus && sugg.byLot[focus.id] ? live.slots.find((s) => s.id === sugg.byLot[focus.id].slotId) : null;
+  if (selectedSlotId) highlight[selectedSlotId] = 'focus';
+  const focusSlot = selectedSlotId ? live.slots.find((s) => s.id === selectedSlotId) : null;
 
-  const place = (lotId, slotId, by) => {
-    dispatch({ type: 'PLACE', lotId, slotId, by });
-    setPickId(null);
+  const place = (lotId, slotId) => {
+    dispatch({ type: 'PLACE', lotId, slotId, by: sugg.byLot[lotId]?.slotId === slotId ? 'suggested' : 'other' });
     setWhyId(null);
-    setFocusId(null);
-  };
-
-  const onSlotClick = (slotId) => {
-    if (picking) {
-      if (eligible.some((s) => s.id === slotId)) place(picking.id, slotId, 'other');
-      return;
-    }
-    setSheetSlotId(slotId);
+    setSelectedId(null); // the next unplaced lot is selected
+    setSheetSlotId(null);
   };
 
   const sheetSlot = sheetSlotId ? live.slots.find((s) => s.id === sheetSlotId) : null;
+  const sheetCheck = sheetSlot && selected ? slotEligibility(lotProfile(selected), sheetSlot, undefined) : null;
   const allPlaced = unplaced.length === 0;
 
   return (
@@ -78,7 +74,7 @@ export default function PlaceCargo() {
         <div className="p-map-head">
           <button className="t-btn t-btn-ghost" onClick={() => dispatch({ type: 'BACK_TO_QUEUE' })}>‹ Queue</button>
           <span className="p-map-hint">
-            {picking ? `Tap a highlighted slot for ${lotTitle(picking)}` : 'Tap a slot to correct what’s there'}
+            {selected ? <>Tap a slot to put <strong>{lotTitle(selected)}</strong> somewhere else</> : 'Tap a slot if something there is wrong'}
           </span>
         </div>
         <FloorPlanMap
@@ -91,8 +87,7 @@ export default function PlaceCargo() {
           fmt={fmtTime}
           highlight={highlight}
           focusArea={focusSlot?.area ?? null}
-          picking={!!picking}
-          onSlotClick={onSlotClick}
+          onSlotClick={setSheetSlotId}
         />
       </div>
 
@@ -106,14 +101,13 @@ export default function PlaceCargo() {
           {lots.map((l) => {
             const p = placementOf[l.id];
             const a = sugg.byLot[l.id];
-            const isFocus = focus?.id === l.id && !p;
-            const isPicking = picking?.id === l.id;
+            const isSelected = selected?.id === l.id;
             const t = containerTotals(l);
             return (
               <div
                 key={l.id}
-                className={`lot-card ${p ? 'done' : ''} ${isFocus ? 'focus' : ''} ${isPicking ? 'picking' : ''}`}
-                onClick={() => !p && !picking && setFocusId(l.id)}
+                className={`lot-card ${p ? 'done' : ''} ${isSelected ? 'focus' : ''}`}
+                onClick={() => !p && setSelectedId(l.id)}
               >
                 <div className="lot-top">
                   <span className="lot-title">{lotTitle(l)}</span>
@@ -133,40 +127,29 @@ export default function PlaceCargo() {
                     ✓ Placed in <strong>{p.slotId}</strong> · {fmtTime(p.at)}
                     {p.by === 'other' && <span className="dim"> · slot chosen by clerk</span>}
                   </div>
-                ) : isPicking ? (
-                  <div className="lot-pick">
-                    <span>Choose a slot on the map ({eligible.length} allowed)</span>
-                    <button className="t-btn t-btn-ghost" onClick={(e) => { e.stopPropagation(); setPickId(null); }}>Cancel</button>
-                  </div>
                 ) : (
                   <>
                     <div className="lot-suggest">
                       <span className="lot-suggest-label">Put in</span>
                       <span className="lot-slot">{a ? a.slotId : '—'}</span>
                     </div>
-                    {!a && <div className="lot-none">No slot fits right now. Choose another or correct a slot on the map.</div>}
-                    <div className="lot-actions">
+                    {!a && <div className="lot-none">No slot fits right now. Tap a slot on the map if something there is wrong.</div>}
+                    {isSelected && (
                       <button
-                        className="t-btn t-btn-primary"
-                        disabled={!a || !!picking}
-                        onClick={(e) => { e.stopPropagation(); place(l.id, a.slotId, 'suggested'); }}
+                        className="t-btn t-btn-primary t-btn-block"
+                        disabled={!a}
+                        onClick={(e) => { e.stopPropagation(); place(l.id, a.slotId); }}
                       >
                         Placed
                       </button>
-                      <button
-                        className="t-btn t-btn-ghost"
-                        disabled={!!picking}
-                        onClick={(e) => { e.stopPropagation(); setPickId(l.id); setWhyId(null); }}
-                      >
-                        Other
-                      </button>
-                    </div>
-                    {a && (
+                    )}
+                    {isSelected && a && (
                       <button className="lot-why-toggle" onClick={(e) => { e.stopPropagation(); setWhyId(whyId === l.id ? null : l.id); }}>
                         {whyId === l.id ? 'Hide why' : 'Why this slot?'}
                       </button>
                     )}
-                    {a && whyId === l.id && <p className="lot-why">{a.reason.why}</p>}
+                    {isSelected && a && whyId === l.id && <p className="lot-why">{a.reason.why}</p>}
+                    {!isSelected && <div className="lot-tap dim">Tap to select</div>}
                   </>
                 )}
               </div>
@@ -183,10 +166,14 @@ export default function PlaceCargo() {
       </aside>
 
       {sheetSlot && (
-        <CorrectionSheet
-          key={sheetSlot.id}
+        <SlotSheet
+          key={`${sheetSlot.id}-${selected?.id ?? 'none'}`}
           slot={sheetSlot}
+          lotName={selected ? lotTitle(selected) : null}
+          check={sheetCheck}
+          suggested={sheetSlot.id === selectedSlotId}
           lotById={live.lotById}
+          onPlace={() => place(selected.id, sheetSlot.id)}
           onApply={(correction) => { dispatch({ type: 'APPLY_CORRECTION', slotId: sheetSlot.id, correction }); setSheetSlotId(null); }}
           onUndo={() => { dispatch({ type: 'UNDO_CORRECTION', slotId: sheetSlot.id }); setSheetSlotId(null); }}
           onClose={() => setSheetSlotId(null)}

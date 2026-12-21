@@ -4,7 +4,9 @@
 
 ## Status
 
-**Built, awaiting review.** The decisions below came from the UI review discussion on 2026-12-21. The demo script is in `README.md`, and the decisions made while building are under *Implementation notes*.
+**Built and reviewed.** The decisions below came from the UI review discussion on 2026-12-21. The demo script is in `README.md`, and the decisions made while building are under *Implementation notes*.
+
+> **Superseded in part by Sprint 8 (brief v7).** The "Other" mode, and a map tap opening the correction sheet, are replaced by a single tap flow: tapping any slot opens a slot sheet with "Put … here" or a reason, and the correction sits behind "Something wrong with this slot?". See `08-map-tap-flow.md`.
 
 ## Why
 

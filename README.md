@@ -23,17 +23,17 @@ Open http://localhost:5173. The screens are designed for a landscape tablet (abo
    - **DEMU1000011** is under *Needs location*, because its unstuffing started at 07:55.
    - DEMU1000048 is under *Arrived – not started*.
    - Nothing has been placed yet. There's no retrieve, confirm or verify step.
-2. **Place DEMU1000011.** Tap the card. The map is on the left and the container's two cargo lots are on the right.
-   - **EJ-2412-007 · Jakarta** is suggested for **CB2-02**. The slot pulses on the map and its area is outlined. Tap *Why this slot?* to see "CB2 is held by Jakarta".
-   - **Ho Chi Minh, export job not opened** is suggested for **CB1-04**. That slot is partly filled with Ho Chi Minh cargo. Different destinations never share a slot.
-   - Tap *Placed* on both cards, then *Back to queue*. Both lots now appear under *Placed today*.
+2. **Place DEMU1000011.** Tap the card. The map is on the left and the container's two cargo lots are on the right. The first lot is selected automatically.
+   - **EJ-2412-007 · Jakarta** is suggested for **CB2-02**. The slot pulses and its area is outlined. Every other slot this lot is allowed into has a green outline. Tap *Why this slot?* to see "CB2 is held by Jakarta".
+   - Tap **CB1-04** on the map. The sheet says EJ-2412-007 can't go there, because it holds Ho Chi Minh cargo and different destinations never share a slot. Close it; nothing was placed.
+   - Tap *Placed*. The second lot is selected, and the highlights move to its suggestion, **CB1-04**. Ho Chi Minh cargo can join the Ho Chi Minh cargo already there. Tap *Placed*, then *Back to queue*.
 3. **Next event.** Tap *Next event* in the header. The clock moves to 08:10 and DEMU1000048 starts unstuffing. Its Singapore cargo is local cargo, so it's suggested for LC. Place it.
 4. **The job groups across containers.** Tap *Next event* three times. DEMU1000027 arrives, DEMU1000032 arrives, then DEMU1000027 starts unstuffing. Open DEMU1000027:
    - Its EJ-2412-007 lot is suggested for **CB2-03**, next to the lot placed earlier from DEMU1000011. Place it, and the map draws one labelled outline around the job.
-   - The other lot is tagged **Destination not set**. Tap *Other*. Only the slots the rules allow light up. Tap one, and the card shows "slot chosen by clerk".
+   - The other lot, tagged **Destination not set**, is now selected. Put it somewhere other than the suggestion: tap any green-outlined slot, then *Put Destination not set here*. The card shows "slot chosen by clerk".
 5. **Correct a slot.** Tap *Next event* (DEMU1000032 starts unstuffing) and open it. The long-length lot is suggested for LL-2-01.
-   - Tap **LL-2-01** on the map, choose *Blocked* → *Equipment* → *Save*. No long-length slot is left, and the card says so.
-   - Tap LL-2-01 again, then *Undo correction*. The suggestion comes back. Place it.
+   - Tap **LL-2-01** on the map, then *Something wrong with this slot?* → *Blocked* → *Equipment* → *Save*. No long-length slot is left, and the card says so.
+   - Tap LL-2-01 again: the sheet says the lot can't go there because the slot is blocked. Tap *Something wrong with this slot?* → *Undo correction*. The suggestion comes back. Place it.
 6. **Play out the day.** Keep tapping *Next event* and placing each container until the button reads *End of scripted day*. That's 9 lots placed in total.
 7. **Rules.** Tap *Rules* in the header to see the four rules in order, read-only.
 

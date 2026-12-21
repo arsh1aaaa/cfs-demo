@@ -30,6 +30,8 @@ Revision log
   - "Confirm data" and "Verify space" are no longer steps. The map always shows the latest slot state pulled from cFMS, and the clerk can correct any slot at any time (§2, §3).
   - The screens are simplified to two: a live queue and a place-cargo screen. The assignment table, reason column and rule trace are removed; "why this slot" is one line behind a tap (§3).
   - Happy flow first. The Ask AI panel, Hold: no space, overwrite-after-recording and the export-job-linked-later case are parked, not shown (§5, §6).
+- v7 (2026-12-21, after the Sprint 7 walkthrough; built in Sprint 8):
+  - Placing cargo in a slot other than the suggested one no longer needs an "Other" mode. The map always outlines the slots the selected lot is allowed into, and tapping any slot opens one slot sheet. From the sheet the clerk can put the lot there (if allowed), see why not (if not), or report a problem with the slot. Correcting a slot is a secondary action from that sheet, not what a tap does by default (§2, §3).
 
 1. Purpose
 
@@ -50,15 +52,17 @@ The flow the demo walks through:
    - Arrived, not started: visible for context, not allocated yet.
    - Placed today: a running log of lots placed, with their slot and time.
 2. A new event arrives. In the prototype, a "Next event" control in the header simulates the cFMS feed: a container arrives, or its unstuffing starts. When unstuffing starts, the container moves into Needs location.
-3. Place cargo. The clerk taps the container. The screen shows the floor map on the left and the container's cargo lots on the right. For each lot the system suggests one slot, worked out by the real rules engine (§5) against the latest slot state. Each lot shows its export job, destination, CBM and the suggested slot, which is highlighted on the map.
-   - Placed: the clerk has put the cargo in the suggested slot. One tap records it.
-   - Other: the clerk taps a different slot on the map. Only slots the rules allow are offered, and the map highlights them. Tapping one records the lot there.
+3. Place cargo. The clerk taps the container. The screen shows the floor map on the left and the container's cargo lots on the right. For each lot the system suggests one slot, worked out by the real rules engine (§5) against the latest slot state. Each lot shows its export job, destination, CBM and the suggested slot.
+   - One lot is selected at a time: the first unplaced lot is selected automatically, tapping another lot card switches to it, and after a placement the next unplaced lot is selected.
+   - On the map, the selected lot's suggested slot is emphasised, and every other slot it is allowed into has a light outline. Slots it is not allowed into are left as they are.
+   - Placed: the clerk has put the cargo in the suggested slot. One tap records it. This is the happy path.
+   - Somewhere else: the clerk taps the slot on the map where the cargo actually went. The slot sheet offers "Put <lot> here", which records it (see "Slot sheet" in §3). There is no separate "Other" mode.
    - Why this slot: one line, behind a tap, naming the rule that decided it (for example "Next to EJ-2412-007 in CB2, held by Jakarta").
 4. When every lot of the container is placed, the clerk goes back to the queue. The placements appear under Placed today and are part of the live slot state, so the next container's suggestions take them into account (for example, the next lot of the same export job is suggested next to the first).
 
 A placed lot is "recorded in cFMS" straight away. There is no separate approve or record step.
 
-Live slot state. The map always shows the latest location state from cFMS (simulated in the prototype). If what the clerk sees on the floor differs, they tap the slot and correct it at any time:
+Live slot state. The map always shows the latest location state from cFMS (simulated in the prototype). If what the clerk sees on the floor differs, they tap the slot and, from the slot sheet, choose "Something wrong with this slot?" to correct it, at any time:
 - Actually occupied
 - Partly available (enter the free CBM)
 - Blocked (reason: uncleared cargo / equipment / damage / reserved)
@@ -81,11 +85,16 @@ Header. App name, the simulated clock, the "Next event" control, and a link to t
 Live queue. Three groups as in §2: Needs location (large tappable cards: container id, unstuffing start time, number of lots), Arrived – not started (plain rows with arrival time), Placed today (lot, slot, time). This replaces the old Home screen, the step 1 result and the Approved/output view.
 
 Place cargo. Opened from a Needs location card.
-- Left: the floor-plan map, whole floor, with the suggested slot's area highlighted and the suggested slot emphasised.
-- Right: one card per cargo lot. Each card shows the export job (or "Export job not opened" / "Local cargo"), destination, CBM, the suggested slot, and two buttons: Placed and Other. A "Destination not set" tag where it applies. A "Why this slot" line behind a tap.
-- Other: the map highlights the slots the rules allow for that lot; tapping one records the lot there.
-- Tapping any other slot opens a small sheet to correct its state (the four corrections in §2).
+- Left: the floor-plan map, whole floor. For the selected lot: the suggested slot emphasised and its area highlighted, and a light outline on every other allowed slot.
+- Right: one card per cargo lot. Each card shows the export job (or "Export job not opened" / "Local cargo"), destination, CBM, the suggested slot, and one main button: Placed. A "Destination not set" tag where it applies. A "Why this slot" line behind a tap. The selected card is highlighted; tapping a card selects it.
 - A back control returns to the queue. When all lots are placed the screen says so and offers Back to queue.
+
+Slot sheet. Opened by tapping any slot on the place-cargo map. Nothing is placed until the clerk taps the button in it, so a mis-tap on the map is harmless. What it shows depends on the slot:
+- Allowed for the selected lot (the suggested slot or another allowed one): a big "Put <lot> here" button, and below it a small "Something wrong with this slot?" link.
+- Not allowed for the selected lot: a one-line reason from the rules (for example "Holds Port Klang cargo: different destinations never share a slot", or "Too small: 8 of 11.5 CBM"), and the same small link.
+- Holding cargo placed today: what is in it, with no actions.
+- When every lot of the container is placed: the sheet goes straight to the correction.
+"Something wrong with this slot?" opens the correction inside the same sheet: what is actually there (the four corrections in §2), then a one-tap reason, then Save. A corrected slot offers Undo.
 
 Floor-plan map, one component:
 - Drawn from the users' layout plan ("CFS Layout plan (002).docx"): the building outline on its 12 m column grid, the dock along the north wall (truck bays), and each zone drawn in its real position.
@@ -165,7 +174,7 @@ v6 adds: the screens are for a landscape tablet used on the floor. Keep them cle
 
 9. Status
 
-Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md) and is awaiting review; the decisions made while building it are listed there. README.md is the handoff: how to run it and the demo script.
+Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md) and is awaiting review. An open point from the same review, how bookings and groups are demarcated on the map, is parked until Sprint 8 is reviewed. README.md is the handoff: how to run it and the demo script.
 
 10. Production context — Oracle APEX
 

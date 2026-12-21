@@ -66,7 +66,7 @@
   <h2>1. Live flow</h2>
   <figure>
     <div class="scroll">
-    <svg viewBox="0 0 760 600" role="img" aria-label="A container arrives and waits; when unstuffing starts it needs a location; the rules engine suggests one slot per lot from the live slot state; the clerk taps Placed or picks another allowed slot; the placement is recorded and updates the live slot state.">
+    <svg viewBox="0 0 760 600" role="img" aria-label="A container arrives and waits; when unstuffing starts it needs a location; the rules engine suggests one slot per lot from the live slot state; the clerk taps Placed, or taps another allowed slot on the map and confirms it in the slot sheet; the placement is recorded and updates the live slot state.">
       <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
 
       <rect class="box" x="220" y="8" width="320" height="48" rx="24"/>
@@ -100,8 +100,8 @@
 
       <rect class="warn" x="584" y="384" width="166" height="70" rx="6"/>
       <text class="t" x="667" y="407">Slot correction</text>
-      <text class="s" x="667" y="426">Tap any slot: occupied,</text>
-      <text class="s" x="667" y="443">partly free, blocked, free</text>
+      <text class="s" x="667" y="426">Slot sheet: "Something</text>
+      <text class="s" x="667" y="443">wrong with this slot?"</text>
       <path class="flow" d="M667 384V354" marker-end="url(#a)"/>
 
       <path class="flow" d="M380 352V382M285 382H475"/>
@@ -112,9 +112,9 @@
       <text class="s" x="285" y="452">Cargo is in the</text>
       <text class="s" x="285" y="469">suggested slot: one tap</text>
       <rect class="box" x="390" y="410" width="170" height="70" rx="6"/>
-      <text class="t" x="475" y="433">Other</text>
-      <text class="s" x="475" y="452">Allowed slots light up,</text>
-      <text class="s" x="475" y="469">clerk taps one</text>
+      <text class="t" x="475" y="433">Tap a slot on the map</text>
+      <text class="s" x="475" y="452">Allowed slots are outlined;</text>
+      <text class="s" x="475" y="469">sheet: "Put … here"</text>
 
       <path class="flow" d="M285 480V500M475 480V500M285 500H475"/>
       <path class="flow" d="M380 500V520" marker-end="url(#a)"/>
@@ -129,7 +129,7 @@
       <text class="lbl" x="142" y="382" text-anchor="end">or next container</text>
     </svg>
     </div>
-    <figcaption>Suggestions are worked out when the container is opened and again after every placement or correction, so a later lot of the same export job is suggested next to the earlier one. There is no confirm-data, verify-space, approve or record step.</figcaption>
+    <figcaption>Suggestions are worked out when the container is opened and again after every placement or correction, so a later lot of the same export job is suggested next to the earlier one. Tapping any slot opens one slot sheet: "Put … here" if the selected lot is allowed there, otherwise the reason, and in both cases a link to correct the slot. There is no confirm-data, verify-space, approve or record step.</figcaption>
   </figure>
 
   <h2>2. Parked: Ask AI, hold, overwrite</h2>

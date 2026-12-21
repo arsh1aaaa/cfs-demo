@@ -701,3 +701,23 @@ button { font: inherit; }
 
 /* Rules page inside the tablet frame */
 .t-content .page { max-width: 1000px; margin: 0 auto; padding: 16px; }
+
+/* ---- Sprint 8: one tap flow on the map ---- */
+.floorplan .slot.hl-allowed .slot-rect { stroke: #1f8f4a; stroke-width: 0.55; }
+.lg-allowed { background: #d4efcc; border: 2px solid #1f8f4a !important; }
+.t-btn-big { min-height: 60px; font-size: 18px; border-radius: 30px; }
+.sheet-note { color: var(--primary); font-weight: 700; font-size: 14px; margin-bottom: -4px; }
+.sheet-no {
+  display: flex; gap: 10px; align-items: flex-start; background: #fdf0f2; border: 1px solid #f3c2cc; color: #7a1f33;
+  border-radius: 10px; padding: 10px 12px; line-height: 1.45;
+}
+.sheet-no-mark { font-weight: 800; font-size: 18px; line-height: 1.2; }
+.sheet-link {
+  align-self: center; background: none; border: 0; color: #4b5060; text-decoration: underline; font-size: 14px;
+  min-height: 44px; padding: 0 8px; cursor: pointer;
+}
+.sheet-back {
+  align-self: flex-start; background: none; border: 0; color: var(--primary); font-weight: 600; font-size: 15px;
+  min-height: 40px; padding: 0; cursor: pointer;
+}
+.lot-tap { font-size: 13px; }

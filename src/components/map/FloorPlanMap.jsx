@@ -222,7 +222,7 @@ export default function FloorPlanMap({
           const lastPlaced = live && s.placed?.length ? s.placed[s.placed.length - 1] : null;
           const prof = plan ? profileById[plan.lotId] : lastPlaced ? profileById[lastPlaced.lotId] : null;
           const tags = prof ? lotTags(prof) : null;
-          const hl = highlight[s.id]; // live: 'focus' | 'suggest' | 'eligible'
+          const hl = highlight[s.id]; // live: 'focus' | 'suggest' | 'allowed' | 'eligible'
           const lines = lastPlaced
             ? [
                 { t: s.id, max: 1.0, bold: true },
@@ -397,6 +397,7 @@ export default function FloorPlanMap({
             <span key={d} className="dest-chip" style={{ background: destColor(d) }}>{d}</span>
           ))}
           {Object.values(highlight).includes('focus') && <span><i className="lg lg-focus" /> Suggested</span>}
+          {Object.values(highlight).includes('allowed') && <span><i className="lg lg-allowed" /> Also allowed</span>}
           {picking && <span><i className="lg lg-eligible" /> Allowed</span>}
         </div>
       ) : (
