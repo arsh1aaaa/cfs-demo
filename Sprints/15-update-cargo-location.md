@@ -40,4 +40,17 @@ Scope
 - Existing Move flow (during placement with unplaced lots) stays unchanged.
 - Existing tests must still pass.
 
-Status: planned
+Status: built, awaiting review
+
+Test results
+------------
+- Sprint 15: 21/21 pass
+- Sprint 10–14 regressions: 168/168 pass (all green)
+- Total: 189/189
+
+Files changed
+-------------
+- `src/state/AppState.jsx` — NEW `UPDATE_LOCATION` action (moves a lot without rules validation)
+- `src/components/live/PlaceCargo.jsx` — `allPlacedOnEntry` detection, `updateMode` state, "Update Location" button on lot cards, free-pick highlight (overview colours, no rules), update-mode hint text
+- `src/components/live/SlotSheet.jsx` — `updateMode` prop: "Confirm update" button, "currently recorded here" message for current slot
+- `src/styles.css` — `.lot-update-btn` styling
