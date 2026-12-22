@@ -58,6 +58,9 @@ Revision log
   - **Booking numbers are now shown**, in search results and the slot contents list only; still not on the lot cards or map labels. This replaces v9's "never shown" (§3).
   - **Number formats follow cFMS samples:** the export job is **ECS** (ECS010 + YY + MM + 5-digit sequence, e.g. ECS010261200007; the ICS prefix belongs to the import side), and each cargo item gets an **export booking** in the format G + SIN + POD's 3-letter location code + YY + MM + 5-digit sequence, e.g. GSINJKT261200101 (sample from cFMS: GSINUKB260900552) (§4).
   - **Cargo already in the warehouse is seeded** with dummy jobs and bookings, including the sample job ECS010260800046 (5 bookings in 3 slots, POD Kobe, JPUKB, one of them GSINUKB260900552), so search works before anything is placed (§4).
+- v12 (2026-12-22, user testing feedback; to be built in Sprint 13):
+  - **Overview-mode map colours.** When no lot is selected (after all lots are placed, or when browsing the map without a container), the map colours change: **white** = slot has cargo in it (occupied or partly available); **green** = slot is completely empty. This replaces the previous black/white scheme (black = full, white = has room). Tapping any white slot shows its contents (job numbers and booking numbers) in the slot sheet. The map becomes an overview of what is where, rather than showing what is full (§3).
+  - **Find mode** keeps its own colours (amber for matched slots). The placing-mode colours (green = recommended, white = can go, black = not available) are unchanged (§3).
 
 1. Purpose
 
@@ -132,11 +135,11 @@ Place cargo. Opened from Generate location plan.
 - A back control returns to the tally screen. When all lots are placed the screen says so.
 - A **search box** in the map header (next to the back control): "Find booking or job no.". It matches any part of an export booking or export job number, from 4 characters, and lists the matches (booking or job, with the slot count) to tap. Choosing one puts the map in **find mode**:
   - the lot selection is cleared (tapping a lot card leaves find mode);
-  - the matching slots are **amber**, with their id; every other slot is shown as in the no-lot-selected view (white with id if it has room, black and blank if full);
+  - the matching slots are **amber**, with their id; every other slot is shown as in the overview mode (white if it has cargo, green if completely empty);
   - a results line under the search box, e.g. "ECS010260800046 · 5 bookings in 3 slots: CB2-01, CB2-04, 2TR2-01";
   - an × clears the search and returns to placing.
 
-Location map (v11). The same map screen opened from the "Location map" button on the cFMS tally screen, with no container: no lot cards and nothing to place. The right panel says "Find cargo" with the search box results; the map shows the no-lot-selected view; tapping a slot shows its contents and the correction link.
+Location map (v11). The same map screen opened from the "Location map" button on the cFMS tally screen, with no container: no lot cards and nothing to place. The right panel says "Find cargo" with the search box results; the map shows the overview-mode colours (white = has cargo, green = completely empty); tapping a slot shows its contents (job numbers and booking numbers) and the correction link.
 
 Slot sheet. Opened by tapping any slot on the place-cargo map. Nothing is placed until the clerk taps the button in it, so a mis-tap on the map is harmless. What it shows depends on the slot:
 - At the top of the sheet, under the slot id: the lot it is for, as "Job#: ECS010261200007" with the POD chip. A lot with no job shows "Job#: not opened yet"; local cargo shows "Local cargo"; a lot with no POD shows "POD not set".
@@ -158,10 +161,14 @@ Floor-plan map, one component:
     - White: another slot the lot can go into, with its id and free CBM ("14 CBM free" for a partly filled slot).
     - Black: every other slot (full, blocked, or free but not offered). It carries no text at all.
     - The one exception: when moving a placed lot, its current slot keeps its id and a blue outline.
-  - With no lot selected (e.g. all placed), full slots are black with no text. Slots with room are white with their id and free CBM, and the slots holding this container's lots show the lot label.
+  - With no lot selected (overview mode, e.g. all placed, or browsing without a container):
+    - Green: a completely empty slot, with its id and total CBM.
+    - White: a slot that has cargo in it (occupied or partly available), with its id. Tapping it opens the slot sheet showing the job numbers and booking numbers inside.
+    - Partly available slots are white (they have cargo), not green; the free CBM is shown in the slot sheet.
+    - Slots holding this container's lots show the lot label.
 - POD bands and area outlines appear only under areas that contain an offered (green or white) slot. Other areas get neither. The export-job outline shows for the selected lot's job. Landmarks (DOCK, STAGE, OFFICE, KIOSK, HRS) stay hatched and labelled for orientation.
 - Tapping a black slot still opens the slot sheet: the reason it's not available, plus the correction link.
-- The legend: Recommended, Can go here, Not available. There are no POD chips.
+- The legend changes by mode: with a lot selected, Recommended / Can go here / Not available; in overview mode, Has cargo / Empty; in find mode, Found / Has cargo / Empty. There are no POD chips.
 - Built as plain SVG driven by a coordinates table (see §10).
 
 Rules view. A static read-only list:
@@ -253,7 +260,7 @@ Hierarchy rules:
 
 9. Status
 
-Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is built as Sprint 12 (Sprints/12-find-cargo.md) and is awaiting review; the decisions made while building it are listed there. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. README.md is the handoff: how to run it and the demo script.
+Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is built as Sprint 12 (Sprints/12-find-cargo.md) and is awaiting review; the decisions made while building it are listed there. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. v12 (overview-mode map colours: white = has cargo, green = empty; replaces black = full, white = has room) is built as Sprint 13 (Sprints/13-overview-map.md) and is awaiting review. README.md is the handoff: how to run it and the demo script.
 
 10. Production context — Oracle APEX
 

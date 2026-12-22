@@ -4,7 +4,7 @@ This is a local-only demo of live cargo location planning for a container freigh
 
 The flow starts in cFMS. The tally clerk opens a container in the CFS Import Tally screen, opens a cargo item, and taps a new **Generate location plan** button at the bottom of the Tally – Cargo screen. That opens a floor-plan map for all the cargo unstuffed from the container, with a recommended slot for each lot. The clerk taps a slot and confirms. Cargo is grouped by **POD** (port of discharge), and by **export job** once one has been opened. Booking numbers are never shown.
 
-The prototype uses dummy data and has no backend. The two cFMS screens are mocks that show only what the demo needs. It isn't production software. The spec is `cfs-prototype-brief.md` (v9), and the sprint-by-sprint plan and decisions are in `Sprints/`.
+The prototype uses dummy data and has no backend. The two cFMS screens are mocks that show only what the demo needs. It isn't production software. The spec is `cfs-prototype-brief.md` (v12), and the sprint-by-sprint plan and decisions are in `Sprints/`.
 
 ## Run it
 
@@ -19,7 +19,7 @@ Open http://localhost:5173. The screens are designed for a landscape tablet (abo
 
 ## Demo script (about 5 minutes)
 
-Map colours, with a lot selected: **green** = the recommended slot, **white** = other slots this lot can go into, **black** = not available (full, blocked, or not offered to this lot), with no text. Only the areas with an offered slot keep their outline and their POD band. With no lot selected, slots with room are white and full ones black.
+Map colours, with a lot selected: **green** = the recommended slot, **white** = other slots this lot can go into, **black** = not available (full, blocked, or not offered to this lot), with no text. Only the areas with an offered slot keep their outline and their POD band. With no lot selected (overview mode): **white** = slot has cargo, **green** = slot is completely empty. Tapping a white slot shows the job numbers and bookings inside.
 
 Tapping a green or white slot opens the slot sheet: the lot's **Job#** (cFMS format, e.g. ECS010261200007) and POD at the top, a short **Note** explaining the choice. The clerk just sees "Note"; in production the note would be AI-generated. In the prototype this remark is written from the rules engine's result, with no model call: say so when presenting. In production a model would phrase it from the same rule results. The button reads **Confirm** (**Confirm move** for a placed lot).
 

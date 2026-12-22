@@ -770,6 +770,15 @@ button { font: inherit; }
 .live-map .slot.lv-open .slot-label text { fill: var(--ink); }
 .live-map .slot.lv-open .slot-label .slot-sub { fill: var(--ink-2); }
 .live-map .slot.lv-current.lv-open .slot-rect { stroke: var(--primary); stroke-width: 0.7; }
+/* Sprint 13: overview mode — no lot selected. White = has cargo, green = empty. */
+.lg-occupied { background: #ffffff; border: 1px solid #b9bdcc !important; }
+.lg-empty { background: #bbf7d0; border: 1px solid #16a34a !important; }
+.live-map .slot.lv-occupied .slot-rect { fill: #ffffff; stroke: #c3c7d4; stroke-width: 0.18; }
+.live-map .slot.lv-occupied .slot-label text { fill: var(--ink); }
+.live-map .slot.lv-occupied .slot-label .slot-sub { fill: var(--ink-2); }
+.live-map .slot.lv-empty .slot-rect { fill: #bbf7d0; stroke: #16a34a; stroke-width: 0.25; }
+.live-map .slot.lv-empty .slot-label text { fill: var(--ink); }
+.live-map .slot.lv-empty .slot-label .slot-sub { fill: var(--ink-2); }
 /* Sprint 12: find cargo. */
 .live-map .slot.lv-found .slot-rect { fill: #fbbf24; stroke: #b45309; stroke-width: 0.6; animation: hl-pulse 1.4s ease-in-out infinite; }
 .live-map .slot.lv-found .slot-label text { fill: #1d2030; }

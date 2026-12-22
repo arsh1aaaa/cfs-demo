@@ -233,16 +233,20 @@ export default function FloorPlanMap({
           const prof = plan ? profileById[plan.lotId] : lastPlaced ? profileById[lastPlaced.lotId] : null;
           const tags = prof ? lotTags(prof) : null;
           const hl = highlight[s.id]; // live: 'focus' | 'suggest' | 'allowed' | 'current' | 'eligible'
-          // Live colours (Sprint 10c). Lot selected: blue = recommended, green = offered, everything
-          // else black with no text (except the moving lot's current slot). No lot selected: full
-          // slots black with no text, slots with room white; this container's lots stay labelled.
+          // Live colours (Sprint 10c / 13). Lot selected: green = recommended, white = offered,
+          // everything else black with no text. No lot selected (overview mode, Sprint 13): white =
+          // has cargo, green = completely empty; tapping shows contents. Find mode: amber for
+          // matched slots, overview colours for the rest.
           const full = s.status === 'occupied' || s.status === 'blocked';
+          const hasCargo = s.status === 'occupied' || s.status === 'partial' || s.status === 'blocked';
           const ownHere = live && !lotSelected && ownLotIds && (s.placed ?? []).some((p) => ownLotIds.has(p.lotId));
+          const overview = live && !lotSelected; // overview mode: no lot being placed
           const lvBase = !live ? ''
             : hl === 'found' ? 'lv-found' // Sprint 12: find mode
             : hl === 'focus' ? 'lv-rec'
             : hl === 'allowed' ? 'lv-offer'
-            : lotSelected || full ? 'lv-full'
+            : overview ? (hasCargo ? 'lv-occupied' : 'lv-empty') // Sprint 13: overview
+            : lotSelected || full ? 'lv-full' // placing mode: everything not offered is black
             : 'lv-open';
           const blank = live && lvBase === 'lv-full' && hl !== 'current' && !ownHere;
           const lv = `${lvBase}${live && hl === 'current' ? ' lv-current' : ''}${blank ? ' lv-blank' : ''}`;
@@ -415,13 +419,14 @@ export default function FloorPlanMap({
       </svg>
 
       {live ? (
-        // Live (Sprint 10c): three colours with a lot selected; with none, has room / full.
+        // Live legends: lot selected → three placing colours; find mode → found + overview;
+        // overview (Sprint 13) → has cargo / empty.
         <div className="map-legend live-legend">
           {findMode ? (
             <>
               <span><i className="lg lg-found" /> Found</span>
-              <span><i className="lg lg-open" /> Has room</span>
-              <span><i className="lg lg-full" /> Full</span>
+              <span><i className="lg lg-occupied" /> Has cargo</span>
+              <span><i className="lg lg-empty" /> Empty</span>
             </>
           ) : lotSelected ? (
             <>
@@ -431,8 +436,8 @@ export default function FloorPlanMap({
             </>
           ) : (
             <>
-              <span><i className="lg lg-open" /> Has room</span>
-              <span><i className="lg lg-full" /> Full</span>
+              <span><i className="lg lg-occupied" /> Has cargo</span>
+              <span><i className="lg lg-empty" /> Empty</span>
             </>
           )}
         </div>
