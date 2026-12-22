@@ -2,6 +2,7 @@ import { useAppState } from './state/AppState.jsx';
 import Header from './components/live/Header.jsx';
 import PlaceCargo from './components/live/PlaceCargo.jsx';
 import RulesView from './components/RulesView.jsx';
+import CfsMenu from './components/cfms/CfsMenu.jsx';
 import ImportTally from './components/cfms/ImportTally.jsx';
 import TallyCargo from './components/cfms/TallyCargo.jsx';
 
@@ -11,6 +12,7 @@ import TallyCargo from './components/cfms/TallyCargo.jsx';
 // Sprints 1–6 batch screens.
 export default function App() {
   const { state } = useAppState();
+  if (state.view === 'menu') return <CfsMenu />;
   if (state.view === 'tally') return <ImportTally />;
   // Sprint 10b: Tally – Cargo is a pop-up over the dimmed tally list, as in cFMS.
   if (state.view === 'item') return <><ImportTally /><TallyCargo /></>;

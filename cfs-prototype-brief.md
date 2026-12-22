@@ -61,6 +61,12 @@ Revision log
 - v12 (2026-12-22, user testing feedback; to be built in Sprint 13):
   - **Overview-mode map colours.** When no lot is selected (after all lots are placed, or when browsing the map without a container), the map colours change: **white** = slot has cargo in it (occupied or partly available); **green** = slot is completely empty. This replaces the previous black/white scheme (black = full, white = has room). Tapping any white slot shows its contents (job numbers and booking numbers) in the slot sheet. The map becomes an overview of what is where, rather than showing what is full (§3).
   - **Find mode** keeps its own colours (amber for matched slots). The placing-mode colours (green = recommended, white = can go, black = not available) are unchanged (§3).
+- v13 (2026-12-22, meeting feedback; to be built in Sprint 14):
+  - **Phone layout for the tally clerk.** The tally clerk uses a phone, not a tablet. Below a breakpoint (≤ 768 px) the place-cargo and location-map screens switch to a stacked layout: a compact lot strip at the top (expandable to see all cards) and a full-width map below. The warehouse map is split into two tabs, **West** and **East**, along the central dividing wall (the site is two separate buildings). Each half is pinch-to-zoom. The slot sheet slides up as a bottom sheet. The tablet layout (≥ 769 px, side-by-side map + lot cards, single map) stays as-is (§2, §3).
+  - **CFS menu mock and CFS - Cargo Tracking.** The prototype's landing page becomes a mock of the cFMS Operations menu (a grid of coloured gear-icon tiles matching the real cFMS). Only two tiles respond: **CFS Tally - Import** opens the existing CFS Import Tally mock (the tally clerk's entry point), and **CFS - Cargo Tracking** opens the Location Map in browse mode (the office staff's entry point for finding cargo by export booking). The other tiles are drawn but inert (§2, §3).
+  - **Confirmed:** the Generate location plan button stays on the CFS Tally – Import → Tally – Cargo page (the import side), since the tally clerk is dealing with imported containers. Office staff enter through CFS - Cargo Tracking and mainly search export bookings. Neither changes existing functionality (§2).
+- v14 (2026-12-22, user feedback on forklift corrections; to be built in Sprint 15):
+  - **Update cargo location.** When the forklift driver drops cargo at a different location than what was assigned, the tally clerk needs to correct the record. The entry point is the same: CFS Tally – Import → container → cargo item → Generate location plan. But if the container's lots are already placed, the view is different: the map highlights where each lot currently is (its assigned slot), and the lot card shows the current location. The clerk selects a lot and taps **Update Location** to enter free-pick mode: all slots become tappable with no rules colouring (no green/white/black, no recommendations). The clerk taps the slot where the cargo actually ended up, confirms, and the record is updated. No rules engine — the cargo is already physically there (§2, §3).
 
 1. Purpose
 
@@ -72,7 +78,7 @@ This is not production software and will not integrate with real cFMS. Fidelity 
 
 Allocation is live and happens during tally. There is no reliable list the day before of which containers will be unstuffed. When a container is unstuffed, the tally clerk records each cargo item in cFMS (CFS Import Tally): its quantity, condition and cargo type (general, oversized, long length). From there the clerk asks for a location for that container's cargo.
 
-The user is the tally clerk, standing on the floor with a landscape tablet. The screens must be clean, with big tap targets and very little text. The prototype is tally-clerk-only for now.
+Two users (v13): the **tally clerk** on the floor with a phone (portrait, responsive layout: the map splits into West and East halves, pinch-to-zoom), and **office staff** at a desk (tablet or desktop, the existing landscape layout). The screens must be clean, with big tap targets and very little text.
 
 The flow the demo walks through:
 
@@ -87,7 +93,9 @@ The flow the demo walks through:
 
 Finding cargo (v11). On the map, the clerk can search by export booking number or export job number (any part, from 4 characters; matches are listed to tap). Choosing one highlights the slots holding that cargo: one slot for a booking, every slot holding any of the job's bookings for a job. Tapping a slot that holds cargo lists the bookings inside it. The map can also be opened without a container, from a "Location map" button on the cFMS tally screen, just to find cargo and look into slots.
 
-Moving a placed lot. If cargo ended up somewhere other than where it was recorded, the clerk re-enters the container's map (Generate location plan again). Placed lots show their current slot; the clerk selects one, taps the new slot and confirms "Move <lot> here".
+Moving a placed lot. The clerk re-enters the container's map (Generate location plan again). Placed lots show their current slot; the clerk selects one, taps the new slot and confirms "Confirm move". The rules engine still applies (green/white/black colouring).
+
+Updating a cargo location (v14). When all of a container's lots are already placed and the clerk opens Generate location plan, the map highlights where each lot currently is. This covers the scenario where the forklift driver drops cargo at a different location than what was assigned. The clerk selects a lot and taps "Update Location" to enter free-pick mode: all slots become tappable with no rules colouring, because the cargo is already physically there and the clerk is correcting the record to match reality. The clerk taps the actual slot and confirms.
 
 Live slot state. The map always shows the latest location state from cFMS (simulated in the prototype). If a slot is wrongly marked, it can be corrected from the slot sheet ("Something wrong with this slot?"):
 - Actually occupied
@@ -105,7 +113,9 @@ Superseded flows. Sprints 1–6 built a batch, next-day flow; Sprints 7–9 buil
 
 3. Screens to build
 
-Landscape tablet layout. Big tap targets, minimal text, no dense tables on our own screens.
+Landscape tablet layout (≥ 769 px). Big tap targets, minimal text, no dense tables on our own screens. Phone layout (≤ 768 px, v13): stacked, with the map split into two tabs (West / East).
+
+CFS Operations menu (v13, the new landing page). A mock of the cFMS Operations menu: a 4-column grid of tiles, each with a coloured gear icon and a label, matching the real cFMS styling. Two tiles respond: **CFS Tally - Import** (opens the existing CFS Import Tally mock) and **CFS - Cargo Tracking** (opens the Location Map browse mode). The rest are drawn but inert.
 
 Header. App name and a link to the Rules view. No clock and no "Next event". The cFMS tally mock's bar also gets a "Location map" button (v11).
 
@@ -130,9 +140,11 @@ What responds:
 Everything else looks real but doesn't respond. Each item gets believable dummy values for these fields. The BKG line is shown here because this copies a cFMS screen; booking numbers never appear on the map screens.
 
 Place cargo. Opened from Generate location plan.
-- Left: the floor-plan map, whole floor, coloured as described under "Floor-plan map".
-- Right: one card per cargo lot. Each card shows the export job as "Job# ECS010261200007" (or "Export job not opened" / "Local cargo"), the POD, the CBM, the cargo type where it matters, and "Recommended: CB2-02" as plain text. A placed lot shows "✓ In CB2-02". A "POD not set" tag where it applies. No "Why this slot" link: the explanation is in the slot sheet. The selected card is highlighted; tapping a card selects it, including a placed one (to move it). No Placed button.
+- Tablet (≥ 769 px): left: the floor-plan map, whole floor. Right: one card per cargo lot.
+- Phone (≤ 768 px, v13): top: a compact lot strip (the selected lot's card; tap to expand all cards). Below: the map, split into two tabs (West / East), each showing half the warehouse, full-width, pinch-to-zoom. The slot sheet slides up as a bottom sheet over the map.
+- Right (tablet) / lot strip (phone): one card per cargo lot. Each card shows the export job as "Job# ECS010261200007" (or "Export job not opened" / "Local cargo"), the POD, the CBM, the cargo type where it matters, and "Recommended: CB2-02" as plain text. A placed lot shows "✓ In CB2-02". A "POD not set" tag where it applies. No "Why this slot" link: the explanation is in the slot sheet. The selected card is highlighted; tapping a card selects it, including a placed one (to move it). No Placed button.
 - A back control returns to the tally screen. When all lots are placed the screen says so.
+- **Update location mode (v14).** When all lots are already placed on entry (the container was processed earlier), each lot card shows its current slot and an "Update Location" action. Tapping it enters free-pick mode: the map drops all rules colouring (no green/white/black) and all slots become tappable. The lot's current slot is highlighted. The clerk taps the slot where the cargo actually is and confirms. No rules engine — the clerk is correcting the record to match where the forklift actually put the cargo.
 - A **search box** in the map header (next to the back control): "Find booking or job no.". It matches any part of an export booking or export job number, from 4 characters, and lists the matches (booking or job, with the slot count) to tap. Choosing one puts the map in **find mode**:
   - the lot selection is cleared (tapping a lot card leaves find mode);
   - the matching slots are **amber**, with their id; every other slot is shown as in the overview mode (white if it has cargo, green if completely empty);
@@ -154,6 +166,7 @@ Slot sheet. Opened by tapping any slot on the place-cargo map. Nothing is placed
 
 Floor-plan map, one component:
 - Drawn from the users' layout plan ("CFS Layout plan (002).docx"): the building outline on its 12 m column grid, the dock along the north wall (truck bays), and each zone drawn in its real position.
+- On phone (v13): the map is split at the central dividing wall into **West** (OFFICE, STAGE west, ODD-W, CB1, LC1, LC2, KIOSK west) and **East** (HRS, STAGE east, CB2, CB3, 2TR1–3, LC3, LC4, ODD-E, LL areas, KIOSK east/centre), shown as two tabs. Each half is pinch-to-zoom. On tablet the full map is shown as one piece, as before.
 - Allocatable zones are divided into slots. Non-storage areas are drawn for orientation but are never allocation targets: STAGE, KIOSK, the office, and HRS.
 - Colours, kept deliberately simple:
   - With a lot selected, only three colours:
@@ -260,7 +273,7 @@ Hierarchy rules:
 
 9. Status
 
-Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is built as Sprint 12 (Sprints/12-find-cargo.md) and is awaiting review; the decisions made while building it are listed there. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. v12 (overview-mode map colours: white = has cargo, green = empty; replaces black = full, white = has room) is built as Sprint 13 (Sprints/13-overview-map.md) and is awaiting review. README.md is the handoff: how to run it and the demo script.
+Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is built as Sprint 12 (Sprints/12-find-cargo.md) and is awaiting review; the decisions made while building it are listed there. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. v12 (overview-mode map colours: white = has cargo, green = empty; replaces black = full, white = has room) is built as Sprint 13 (Sprints/13-overview-map.md) and is awaiting review. v13 (phone layout with West/East map split, CFS menu mock with CFS - Cargo Tracking for office staff) is built as Sprint 14 (Sprints/14-phone-and-menu.md) and is awaiting review. v14 (update cargo location: when all lots are already placed, free-pick mode with no rules to correct the record after the forklift drops cargo at a different location) is planned as Sprint 15 (Sprints/15-update-cargo-location.md). README.md is the handoff: how to run it and the demo script.
 
 10. Production context — Oracle APEX
 

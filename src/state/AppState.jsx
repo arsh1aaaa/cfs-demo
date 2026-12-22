@@ -6,7 +6,8 @@ import { offerFor } from '../engine/live.js';
 
 // Tally-driven flow (Sprint 10, brief v9). In memory only: reloading the page resets the demo.
 //
-// view: 'tally'  mock of cFMS CFS Import Tally (the opening screen)
+// view: 'menu'   Sprint 14: CFS Operations landing page
+//       'tally'  mock of cFMS CFS Import Tally
 //       'item'   mock of cFMS Tally – Cargo for one cargo item, with "Generate location plan"
 //       'place'  the place-cargo map for the whole container
 //       'map'    Sprint 12: the location map with no container (find cargo, slot contents)
@@ -21,8 +22,8 @@ const nowMinutes = () => {
 };
 
 const initialState = {
-  view: 'tally',
-  prevView: 'tally',
+  view: 'menu',
+  prevView: 'menu',
   containerId: CONTAINERS[0].id,
   itemId: null,
   data: { building: BUILDING, areas: AREAS, slots: SLOTS, dock: DOCK, containers: CONTAINERS, lots: buildLots(CONTAINERS) },
@@ -43,8 +44,10 @@ function reducer(state, action) {
       return { ...state, view: 'item', itemId: action.itemId };
     case 'GENERATE_PLAN':
       return { ...state, view: 'place' };
-    case 'OPEN_MAP':
-      return { ...state, view: 'map' };
+    case 'OPEN_MAP': {
+      const from = state.view === 'rules' ? state.prevView : state.view;
+      return { ...state, view: 'map', prevView: from, mapFrom: from };
+    }
     case 'BACK_TO_TALLY':
       return { ...state, view: 'tally' };
 
@@ -60,6 +63,16 @@ function reducer(state, action) {
       const slot = offer.slots.find((s) => s.id === slotId);
       if (!slot || !offer.checkOf(slot).ok) return state;
       const entry = { lotId, slotId, at: nowMinutes(), by, ...(prev ? { movedFrom: prev.slotId } : {}) };
+      return { ...state, placements: [...state.placements.filter((p) => p.lotId !== lotId), entry] };
+    }
+
+    case 'UPDATE_LOCATION': {
+      const { lotId, slotId } = action;
+      const lot = state.data.lots.find((l) => l.id === lotId);
+      if (!lot) return state;
+      const prev = state.placements.find((p) => p.lotId === lotId);
+      if (!prev || prev.slotId === slotId) return state;
+      const entry = { lotId, slotId, at: nowMinutes(), by: 'update', movedFrom: prev.slotId };
       return { ...state, placements: [...state.placements.filter((p) => p.lotId !== lotId), entry] };
     }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../../state/AppState.jsx';
 import { fmtTime } from '../../data/events.js';
 import { isLocal, containerTotals } from '../../data/derive.js';
@@ -17,6 +17,22 @@ import SlotSheet from './SlotSheet.jsx';
 // Sprint 12 (brief v11): a search box finds cargo by export booking or job number ("find mode":
 // matching slots amber, lot selection cleared). With `browse` (the Location map, opened from the
 // cFMS tally screen) there is no container: no lot cards, nothing to place.
+// Sprint 14 (brief v13): phone-responsive layout (≤ 768 px) with lot strip, West/East map tabs,
+// and bottom-sheet slot sheet.
+// Sprint 15 (brief v14): update cargo location. When all lots are already placed on entry, the
+// clerk can select a lot and tap "Update Location" to enter free-pick mode (no rules). This
+// handles the forklift dropping cargo at a different location than assigned.
+
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 768px)').matches);
+  useEffect(() => {
+    const mql = window.matchMedia('(max-width: 768px)');
+    const h = (e) => setPhone(e.matches);
+    mql.addEventListener('change', h);
+    return () => mql.removeEventListener('change', h);
+  }, []);
+  return phone;
+}
 
 // The sheet's top line for the selected lot.
 function jobLine(lot) {
@@ -46,6 +62,13 @@ export default function PlaceCargo({ browse = false }) {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState(null); // the chosen search match: find mode
 
+  const allPlacedOnEntry = !browse && lots.length > 0 && lots.every((l) => placementOf[l.id]);
+  const [updateMode, setUpdateMode] = useState(false);
+
+  const phone = usePhone();
+  const [mapHalf, setMapHalf] = useState('west');
+  const [stripOpen, setStripOpen] = useState(false);
+
   const live = useMemo(
     () => liveState(state.data, state.corrections, state.placements),
     [state.data, state.corrections, state.placements]
@@ -70,94 +93,281 @@ export default function PlaceCargo({ browse = false }) {
 
   // Map colours (Sprint 11): green = recommended, white = offered, everything else black.
   // Find mode (Sprint 12): the matching slots are amber.
+  // Update mode (Sprint 15): current slot highlighted, everything else tappable (overview colours).
   const highlight = {};
-  if (offer) for (const id of offer.offered) highlight[id] = 'allowed';
-  if (selPlacement) highlight[selPlacement.slotId] = 'current';
-  if (recommendedId) highlight[recommendedId] = 'focus';
+  if (updateMode && selPlacement) {
+    highlight[selPlacement.slotId] = 'current';
+  } else {
+    if (offer) for (const id of offer.offered) highlight[id] = 'allowed';
+    if (selPlacement) highlight[selPlacement.slotId] = 'current';
+    if (recommendedId) highlight[recommendedId] = 'focus';
+  }
   if (found) for (const id of found.slots) highlight[id] = 'found';
   const focusSlot = recommendedId ? live.slots.find((s) => s.id === recommendedId) : null;
 
   const place = (lotId, slotId) => {
-    dispatch({ type: 'PLACE', lotId, slotId, by: sugg.byLot[lotId]?.slotId === slotId ? 'recommended' : 'other' });
-    setSelectedId(null); // the next unplaced lot is selected
+    if (updateMode) {
+      dispatch({ type: 'UPDATE_LOCATION', lotId, slotId });
+      setUpdateMode(false);
+    } else {
+      dispatch({ type: 'PLACE', lotId, slotId, by: sugg.byLot[lotId]?.slotId === slotId ? 'recommended' : 'other' });
+    }
+    setSelectedId(null);
     setSheetSlotId(null);
   };
   const choose = (m) => { setFound(m); setQuery(m.id); setSheetSlotId(null); };
   const clearFind = () => { setFound(null); setQuery(''); };
-  const selectLot = (id) => { clearFind(); setSelectedId(id); };
+  const selectLot = (id) => { clearFind(); setSelectedId(id); setUpdateMode(false); if (phone) setStripOpen(false); };
+  const enterUpdate = (id) => { clearFind(); setSelectedId(id); setUpdateMode(true); setSheetSlotId(null); if (phone) setStripOpen(false); };
 
   const sheetSlot = sheetSlotId ? live.slots.find((s) => s.id === sheetSlotId) : null;
   const allPlaced = !browse && unplaced.length === 0;
   const baseSlot = (id) => state.data.slots.find((s) => s.id === id);
   const q = query.trim();
 
+  // Sprint 14: back button — browse returns to where it came from (mapFrom survives the Rules roundtrip).
+  const browseBack = state.mapFrom || 'menu';
+  const backLabel = browse ? (browseBack === 'tally' ? 'Tally' : 'Menu') : 'Tally';
+  const handleBack = () => dispatch(
+    browse && browseBack !== 'tally' ? { type: 'NAVIGATE', view: 'menu' } : { type: 'BACK_TO_TALLY' }
+  );
+
+  // Sprint 14: auto-switch map half to show the relevant slot on phone.
+  const centralX = state.data.building.centralWallX;
+  useEffect(() => {
+    if (!phone) return;
+    const slotId = found?.slots?.[0] || recommendedId || selPlacement?.slotId;
+    if (!slotId) return;
+    const s = live.slots.find((sl) => sl.id === slotId);
+    if (s) setMapHalf(s.x < centralX ? 'west' : 'east');
+  }, [phone, found?.slots?.[0], recommendedId, selPlacement?.slotId, centralX, live.slots]);
+
+  // ---- Shared render helpers ----
+
+  const mapProps = {
+    building: state.data.building,
+    areas: state.data.areas,
+    slots: live.slots,
+    dock: state.data.dock,
+    profileById: live.profileById,
+    live: true,
+    fmt: fmtTime,
+    highlight,
+    focusArea: focusSlot?.area ?? null,
+    lotSelected: !!selected && !updateMode,
+    findMode: !!found,
+    ownLotIds: new Set(lots.map((l) => l.id)),
+    focusJob: selected?.exportJob ?? null,
+    onSlotClick: setSheetSlotId,
+  };
+
+  const searchBox = (
+    <div className="find">
+      <input
+        className="find-input"
+        type="search"
+        placeholder="Find booking or job no."
+        value={query}
+        onChange={(e) => { setFound(null); setQuery(e.target.value); }}
+        aria-label="Find booking or job number"
+      />
+      {(query || found) && (
+        <button className="find-clear" onClick={clearFind} aria-label="Clear search">×</button>
+      )}
+      {!found && q.length >= MIN_QUERY && (
+        <div className="find-list" role="listbox">
+          {matches.length === 0 && <div className="find-none">No booking or job matches &ldquo;{q}&rdquo;</div>}
+          {matches.map((m) => (
+            <button key={`${m.kind}${m.id}`} className="find-opt" onClick={() => choose(m)}>
+              <span className="find-kind">{m.kind === 'job' ? 'Job' : 'Booking'}</span>
+              <span className="find-id">{m.id}</span>
+              <span className="find-sub">
+                {m.kind === 'job'
+                  ? `${m.bookings.length} ${m.bookings.length === 1 ? 'booking' : 'bookings'} · ${m.slots.length} ${m.slots.length === 1 ? 'slot' : 'slots'}`
+                  : m.slots[0]}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const hintText = (
+    <span className="p-map-hint">
+      {found
+        ? <span className="find-result">{describeMatch(found)}</span>
+        : updateMode && selected
+          ? <>Tap the slot where <strong>{lotTitle(selected)}</strong> actually is</>
+          : selected
+            ? <>Tap a slot to {selPlacement ? 'move' : 'put'} <strong>{lotTitle(selected)}</strong></>
+            : browse
+              ? <>Search, or tap a slot to see what{'’'}s in it</>
+              : allPlacedOnEntry
+                ? 'Tap a lot, then Update Location to correct where it is'
+                : 'Tap a lot on the right to move it, or a slot if something there is wrong'}
+    </span>
+  );
+
+  const renderLotCard = (l) => {
+    const p = placementOf[l.id];
+    const a = sugg.byLot[l.id];
+    const isSelected = selected?.id === l.id;
+    const t = containerTotals(l);
+    const kind = kindLabel(t);
+    return (
+      <div
+        key={l.id}
+        className={`lot-card ${p ? 'done' : ''} ${isSelected ? 'focus' : ''}`}
+        onClick={() => selectLot(l.id)}
+      >
+        <div className="lot-top">
+          <span className="lot-title">{lotTitle(l)}</span>
+          {l.destination && (
+            <span className="dest-chip" style={{ background: destColor(l.destination) }}>{l.destination}</span>
+          )}
+        </div>
+        <div className="lot-meta">
+          {t.cbm} CBM
+          {kind && <span className="flag flag-over">{kind}</span>}
+          {!l.destination && <span className="flag flag-warn">POD not set</span>}
+        </div>
+        {p ? (
+          <div className="lot-placed">
+            {'✓'} In <strong>{p.slotId}</strong> · {fmtTime(p.at)}
+            {p.movedFrom && <span className="lot-tap"> · moved from {p.movedFrom}</span>}
+            {allPlacedOnEntry && isSelected && updateMode && <div className="lot-tap">Tap the slot where this cargo actually is</div>}
+            {allPlacedOnEntry && isSelected && !updateMode && (
+              <button className="t-btn t-btn-ghost t-btn-sm lot-update-btn" onClick={(e) => { e.stopPropagation(); enterUpdate(l.id); }}>Update Location</button>
+            )}
+            {!allPlacedOnEntry && isSelected && <div className="lot-tap">Tap a white slot to move it</div>}
+          </div>
+        ) : (
+          <>
+            <div className="lot-rec">
+              Recommended: <strong>{a ? a.slotId : 'no slot fits'}</strong>
+            </div>
+            {!isSelected && <div className="lot-tap">Tap to select</div>}
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const findSlots = browse && found && (
+    <div className="find-slots">
+      {found.slots.map((id) => (
+        <button key={id} className="find-slot" onClick={() => setSheetSlotId(id)}>
+          <span className="find-slot-id">{id}</span>
+          <span className="find-slot-sub">
+            {contents[id].filter((r) => found.bookings.includes(r.booking)).map((r) => r.booking).join(', ')}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const slotSheet = sheetSlot && (
+    <SlotSheet
+      key={`${sheetSlot.id}-${selected?.id ?? 'none'}-${updateMode ? 'upd' : ''}`}
+      slot={sheetSlot}
+      lotName={selected ? lotTitle(selected) : null}
+      jobLine={selected ? jobLine(selected) : null}
+      pod={selected?.destination ?? null}
+      moving={!!selPlacement && !updateMode}
+      isCurrent={selPlacement?.slotId === sheetSlot.id}
+      check={updateMode ? (selPlacement?.slotId === sheetSlot.id ? null : { ok: true }) : offer ? offer.checkOf(sheetSlot) : null}
+      remark={updateMode ? null : offer && offer.offered.has(sheetSlot.id) ? offer.remarkOf(sheetSlot, recommendedId) : null}
+      recommended={sheetSlot.id === recommendedId}
+      updateMode={updateMode}
+      contents={contents[sheetSlot.id] ?? []}
+      matchBookings={found ? found.bookings : null}
+      hadCargo={['occupied', 'partial'].includes(baseSlot(sheetSlot.id)?.status)}
+      onPlace={() => place(selected.id, sheetSlot.id)}
+      onApply={(correction) => { dispatch({ type: 'APPLY_CORRECTION', slotId: sheetSlot.id, correction }); setSheetSlotId(null); }}
+      onUndo={() => { dispatch({ type: 'UNDO_CORRECTION', slotId: sheetSlot.id }); setSheetSlotId(null); }}
+      onClose={() => setSheetSlotId(null)}
+    />
+  );
+
+  // ---- Phone layout (Sprint 14) ----
+
+  if (phone) {
+    return (
+      <div className="p-screen p-phone">
+        {!browse && (
+          <div className={`p-strip ${stripOpen ? 'p-strip-open' : ''}`}>
+            <button className="p-strip-bar" onClick={() => setStripOpen(!stripOpen)}>
+              {updateMode && selected ? (
+                <>
+                  <span className="p-strip-title">{lotTitle(selected)}</span>
+                  {selected.destination && <span className="dest-chip" style={{ background: destColor(selected.destination) }}>{selected.destination}</span>}
+                  <span className="p-strip-rec">Updating</span>
+                </>
+              ) : selected ? (
+                <>
+                  <span className="p-strip-title">{lotTitle(selected)}</span>
+                  {selected.destination && <span className="dest-chip" style={{ background: destColor(selected.destination) }}>{selected.destination}</span>}
+                  <span className="p-strip-rec">{'→'} {selPlacement ? selPlacement.slotId : sugg.byLot[selected.id]?.slotId ?? '—'}</span>
+                </>
+              ) : allPlaced ? (
+                <span className="p-strip-title">{'✓'} All placed</span>
+              ) : (
+                <span className="p-strip-title">Select a lot</span>
+              )}
+              <span className="p-strip-arrow">{stripOpen ? '▲' : '▼'}</span>
+            </button>
+            {stripOpen && (
+              <div className="p-strip-lots">
+                {lots.map(renderLotCard)}
+                {allPlaced && (
+                  <button className="t-btn t-btn-primary t-btn-block" onClick={() => dispatch({ type: 'BACK_TO_TALLY' })}>Back to tally</button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="p-map-head">
+          <button className="t-btn t-btn-ghost p-back-btn" onClick={handleBack}>{'‹'} {backLabel}</button>
+          {searchBox}
+          {hintText}
+        </div>
+
+        {findSlots}
+
+        <div className="p-map-tabs">
+          <button className={`p-map-tab ${mapHalf === 'west' ? 'on' : ''}`} onClick={() => setMapHalf('west')}>West</button>
+          <button className={`p-map-tab ${mapHalf === 'east' ? 'on' : ''}`} onClick={() => setMapHalf('east')}>East</button>
+        </div>
+
+        <div className="p-map">
+          <FloorPlanMap {...mapProps} crop={mapHalf} />
+        </div>
+
+        {slotSheet}
+      </div>
+    );
+  }
+
+  // ---- Desktop / tablet layout ----
+
   return (
     <div className="p-screen">
       <div className="p-map">
         <div className="p-map-head">
-          <button className="t-btn t-btn-ghost" onClick={() => dispatch({ type: 'BACK_TO_TALLY' })}>‹ Tally</button>
-          <div className="find">
-            <input
-              className="find-input"
-              type="search"
-              placeholder="Find booking or job no."
-              value={query}
-              onChange={(e) => { setFound(null); setQuery(e.target.value); }}
-              aria-label="Find booking or job number"
-            />
-            {(query || found) && (
-              <button className="find-clear" onClick={clearFind} aria-label="Clear search">×</button>
-            )}
-            {!found && q.length >= MIN_QUERY && (
-              <div className="find-list" role="listbox">
-                {matches.length === 0 && <div className="find-none">No booking or job matches “{q}”</div>}
-                {matches.map((m) => (
-                  <button key={`${m.kind}${m.id}`} className="find-opt" onClick={() => choose(m)}>
-                    <span className="find-kind">{m.kind === 'job' ? 'Job' : 'Booking'}</span>
-                    <span className="find-id">{m.id}</span>
-                    <span className="find-sub">
-                      {m.kind === 'job'
-                        ? `${m.bookings.length} ${m.bookings.length === 1 ? 'booking' : 'bookings'} · ${m.slots.length} ${m.slots.length === 1 ? 'slot' : 'slots'}`
-                        : m.slots[0]}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <span className="p-map-hint">
-            {found
-              ? <span className="find-result">{describeMatch(found)}</span>
-              : selected
-                ? <>Tap a slot to {selPlacement ? 'move' : 'put'} <strong>{lotTitle(selected)}</strong></>
-                : browse
-                  ? 'Search, or tap a slot to see what’s in it'
-                  : 'Tap a lot on the right to move it, or a slot if something there is wrong'}
-          </span>
+          <button className="t-btn t-btn-ghost" onClick={handleBack}>{'‹'} {backLabel}</button>
+          {searchBox}
+          {hintText}
         </div>
-        <FloorPlanMap
-          building={state.data.building}
-          areas={state.data.areas}
-          slots={live.slots}
-          dock={state.data.dock}
-          profileById={live.profileById}
-          live
-          fmt={fmtTime}
-          highlight={highlight}
-          focusArea={focusSlot?.area ?? null}
-          lotSelected={!!selected}
-          findMode={!!found}
-          ownLotIds={new Set(lots.map((l) => l.id))}
-          focusJob={selected?.exportJob ?? null}
-          onSlotClick={setSheetSlotId}
-        />
+        <FloorPlanMap {...mapProps} />
       </div>
 
       <aside className="p-side">
         {browse ? (
           <div className="p-side-head">
             <div className="p-cont-id">Find cargo</div>
-            <div className="p-cont-sub">Search a booking or job no., or tap a slot to see what’s in it.</div>
+            <div className="p-cont-sub">Search a booking or job no., or tap a slot to see what{'’'}s in it.</div>
           </div>
         ) : (
           <div className="p-side-head">
@@ -166,92 +376,21 @@ export default function PlaceCargo({ browse = false }) {
           </div>
         )}
 
-        {browse && found && (
-          <div className="find-slots">
-            {found.slots.map((id) => (
-              <button key={id} className="find-slot" onClick={() => setSheetSlotId(id)}>
-                <span className="find-slot-id">{id}</span>
-                <span className="find-slot-sub">
-                  {contents[id].filter((r) => found.bookings.includes(r.booking)).map((r) => r.booking).join(', ')}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+        {findSlots}
 
         <div className="p-lots">
-          {lots.map((l) => {
-            const p = placementOf[l.id];
-            const a = sugg.byLot[l.id];
-            const isSelected = selected?.id === l.id;
-            const t = containerTotals(l);
-            const kind = kindLabel(t);
-            return (
-              <div
-                key={l.id}
-                className={`lot-card ${p ? 'done' : ''} ${isSelected ? 'focus' : ''}`}
-                onClick={() => selectLot(l.id)}
-              >
-                <div className="lot-top">
-                  <span className="lot-title">{lotTitle(l)}</span>
-                  {l.destination && (
-                    <span className="dest-chip" style={{ background: destColor(l.destination) }}>{l.destination}</span>
-                  )}
-                </div>
-                <div className="lot-meta">
-                  {t.cbm} CBM
-                  {kind && <span className="flag flag-over">{kind}</span>}
-                  {!l.destination && <span className="flag flag-warn">POD not set</span>}
-                </div>
-
-                {p ? (
-                  <div className="lot-placed">
-                    ✓ In <strong>{p.slotId}</strong> · {fmtTime(p.at)}
-                    {p.movedFrom && <span className="lot-tap"> · moved from {p.movedFrom}</span>}
-                    {isSelected && <div className="lot-tap">Tap a white slot to move it</div>}
-                  </div>
-                ) : (
-                  <>
-                    <div className="lot-rec">
-                      Recommended: <strong>{a ? a.slotId : 'no slot fits'}</strong>
-                    </div>
-                    {!isSelected && <div className="lot-tap">Tap to select</div>}
-                  </>
-                )}
-              </div>
-            );
-          })}
+          {lots.map(renderLotCard)}
         </div>
 
         {allPlaced && (
           <div className="p-done">
-            <div className="p-done-title">✓ All cargo placed</div>
+            <div className="p-done-title">{'✓'} All cargo placed</div>
             <button className="t-btn t-btn-primary t-btn-block" onClick={() => dispatch({ type: 'BACK_TO_TALLY' })}>Back to tally</button>
           </div>
         )}
       </aside>
 
-      {sheetSlot && (
-        <SlotSheet
-          key={`${sheetSlot.id}-${selected?.id ?? 'none'}`}
-          slot={sheetSlot}
-          lotName={selected ? lotTitle(selected) : null}
-          jobLine={selected ? jobLine(selected) : null}
-          pod={selected?.destination ?? null}
-          moving={!!selPlacement}
-          isCurrent={selPlacement?.slotId === sheetSlot.id}
-          check={offer ? offer.checkOf(sheetSlot) : null}
-          remark={offer && offer.offered.has(sheetSlot.id) ? offer.remarkOf(sheetSlot, recommendedId) : null}
-          recommended={sheetSlot.id === recommendedId}
-          contents={contents[sheetSlot.id] ?? []}
-          matchBookings={found ? found.bookings : null}
-          hadCargo={['occupied', 'partial'].includes(baseSlot(sheetSlot.id)?.status)}
-          onPlace={() => place(selected.id, sheetSlot.id)}
-          onApply={(correction) => { dispatch({ type: 'APPLY_CORRECTION', slotId: sheetSlot.id, correction }); setSheetSlotId(null); }}
-          onUndo={() => { dispatch({ type: 'UNDO_CORRECTION', slotId: sheetSlot.id }); setSheetSlotId(null); }}
-          onClose={() => setSheetSlotId(null)}
-        />
-      )}
+      {slotSheet}
     </div>
   );
 }

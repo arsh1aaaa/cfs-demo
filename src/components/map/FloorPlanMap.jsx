@@ -137,10 +137,16 @@ export default function FloorPlanMap({
   planBySlot, profileById = {}, renderSlotExtra, pick, aiOverlay,
   live = false, highlight = {}, focusArea = null, picking = false, fmt = String,
   lotSelected = false, ownLotIds = null, focusJob = null, findMode = false,
+  crop = null,
 }) {
   const slotById = Object.fromEntries(slots.map((s) => [s.id, s]));
   const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
-  const vb = `${-PAD.left} ${-PAD.top} ${building.width + PAD.left + PAD.right} ${building.height + PAD.top + PAD.bottom}`;
+  const fullVb = `${-PAD.left} ${-PAD.top} ${building.width + PAD.left + PAD.right} ${building.height + PAD.top + PAD.bottom}`;
+  const vb = crop === 'west'
+    ? `${-PAD.left} ${-PAD.top} ${building.centralWallX + PAD.left + 1} ${building.height + PAD.top + PAD.bottom}`
+    : crop === 'east'
+      ? `${building.centralWallX - 1} ${-PAD.top} ${building.width - building.centralWallX + PAD.right + 2} ${building.height + PAD.top + PAD.bottom}`
+      : fullVb;
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
   const planMode = !!planBySlot;

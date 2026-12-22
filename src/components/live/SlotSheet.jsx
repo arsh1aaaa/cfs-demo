@@ -29,7 +29,7 @@ import { destColor } from '../map/FloorPlanMap.jsx';
 //   not allowed  → the rule's reason + the same link
 //   placed today → what's there (correcting placed cargo is parked)
 //   no lot left  → straight to the correction
-export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, contents = [], matchBookings = null, hadCargo = false, onPlace, onApply, onUndo, onClose }) {
+export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, updateMode = false, contents = [], matchBookings = null, hadCargo = false, onPlace, onApply, onUndo, onClose }) {
   const placed = slot.placed ?? [];
   // With no lot selected, an empty slot opens straight on the correction; a slot holding cargo
   // first shows what's in it (Sprint 12).
@@ -100,10 +100,18 @@ export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, 
 
           {view === 'main' && (
             <>
-              {lotName && isCurrent && (
+              {lotName && isCurrent && updateMode && (
+                <div className="sheet-here"><strong>{lotName}</strong> is currently recorded here. Tap the slot where the cargo actually is.</div>
+              )}
+              {lotName && isCurrent && !updateMode && (
                 <div className="sheet-here"><strong>{lotName}</strong> is in this slot. Tap a white slot on the map to move it.</div>
               )}
-              {lotName && !isCurrent && check?.ok && (
+              {lotName && !isCurrent && updateMode && check?.ok && (
+                <button className="t-btn t-btn-primary t-btn-block t-btn-big" onClick={onPlace}>
+                  Confirm update
+                </button>
+              )}
+              {lotName && !isCurrent && !updateMode && check?.ok && (
                 <>
                   {remark && (
                     <div className={`sheet-ai ${recommended ? 'rec' : ''}`}>
@@ -120,7 +128,7 @@ export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, 
                 <div className="sheet-no">
                   <span className="sheet-no-mark">✕</span>
                   <span>
-                    <strong>{lotName}</strong> can’t go here.
+                    <strong>{lotName}</strong> can{'’'}t go here.
                     <br />
                     {check.why}.
                   </span>
