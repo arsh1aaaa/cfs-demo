@@ -16,7 +16,7 @@
 //                           then lowest slot id.
 //
 // Every reason string shown in the UI is produced here, from the rule that actually decided.
-import { containerTotals, isLocal, lotLabel, lotName } from '../data/derive.js';
+import { containerTotals, isLocal, lotLabel, lotName, lotTags } from '../data/derive.js';
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const GENERAL_ZONES = ['CB', '2TR'];
@@ -48,6 +48,7 @@ export function lotProfile(lot) {
     bookingCount: lot.bookings.length,
     cbm: t.cbm,
     tag: lotLabel(lot),
+    tags: lotTags(lot),
     name: lotName(lot),
     kind,
     label,
@@ -59,7 +60,7 @@ export function lotProfile(lot) {
 
 // `takenBy` = name of another planned lot already holding the slot (or undefined).
 // Checks run in rule order, so the first failure is the reported reason.
-export function slotEligibility(profile, slot, takenBy) {
+export function slotEligibility(profile, slot, takenBy, multiSlot = false) {
   if (!profile.zones.includes(slot.zone)) {
     return { ok: false, rule: 'zone', why: `Wrong zone: ${slot.zone} slot, this cargo goes to ${orList(profile.zones)}` };
   }
@@ -69,6 +70,9 @@ export function slotEligibility(profile, slot, takenBy) {
   }
   if (slot.status === 'occupied') return { ok: false, rule: 'fit', why: 'Occupied' };
   if (slot.availableCbm < profile.cbm) {
+    if (multiSlot && slot.availableCbm > 0 && (slot.status === 'free' || slot.status === 'partial')) {
+      return { ok: true, partial: true };
+    }
     return { ok: false, rule: 'fit', why: `Too small: ${slot.availableCbm} of ${profile.cbm} CBM available` };
   }
   if (slot.status === 'partial') {
@@ -87,8 +91,8 @@ export function slotEligibility(profile, slot, takenBy) {
 }
 
 // Slots this lot could take right now. `taken` maps slotId → lot id.
-export function eligibleSlotsFor(profile, slots, taken = {}) {
-  return slots.filter((s) => slotEligibility(profile, s, taken[s.id]).ok);
+export function eligibleSlotsFor(profile, slots, taken = {}, multiSlot = false) {
+  return slots.filter((s) => slotEligibility(profile, s, taken[s.id], multiSlot).ok);
 }
 
 // Slots this lot could be moved to without displacing anyone. When there are none, the

@@ -1019,6 +1019,13 @@ textarea.cf-input { min-height: 44px; line-height: 1.25; }
 .p-phone .find-slots { flex: none; flex-direction: row; overflow-x: auto; padding: 8px 10px; gap: 8px; }
 .p-phone .find-slot { min-width: 140px; flex: none; }
 
+/* ---- Sprint 16: multi-slot progress, booking labels ---- */
+.lot-progress { height: 4px; background: #e5e7eb; border-radius: 2px; overflow: hidden; }
+.lot-progress-fill { height: 100%; background: var(--ok); border-radius: 2px; transition: width 0.3s; }
+.lot-remaining { font-size: var(--fs-caption); color: var(--warn-text); font-weight: 600; }
+.sheet-multi { font-size: var(--fs-body); color: var(--ink-2); background: #f0f4ff; border: 1px solid #dbe5fa; border-radius: 8px; padding: 8px 10px; }
+.sheet-multi strong { color: var(--ink); }
+
 /* ---- Sprint 15: Update Location button on lot card ---- */
 .lot-update-btn { margin-top: 6px; font-size: var(--fs-caption); color: #0d6efd; border: 1px solid #0d6efd; border-radius: 6px; padding: 4px 12px; }
 .lot-update-btn:hover { background: #0d6efd; color: #fff; }

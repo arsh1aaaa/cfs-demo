@@ -52,11 +52,16 @@ function reducer(state, action) {
       return { ...state, view: 'tally' };
 
     case 'PLACE': {
-      // Places a lot, or moves an already-placed one. Re-checked with the same rules the map uses
-      // (the lot is lifted out of its old slot first), so state never holds an illegal placement.
-      const { lotId, slotId, by } = action;
+      const { lotId, slotId, by, cbm } = action;
       const lot = state.data.lots.find((l) => l.id === lotId);
       if (!lot) return state;
+      if (state.placements.some((p) => p.lotId === lotId && p.slotId === slotId)) return state;
+
+      if (cbm != null) {
+        const entry = { lotId, slotId, at: nowMinutes(), by, cbm };
+        return { ...state, placements: [...state.placements, entry] };
+      }
+
       const prev = state.placements.find((p) => p.lotId === lotId);
       if (prev?.slotId === slotId) return state;
       const offer = offerFor(lot, state.data, state.corrections, state.placements);

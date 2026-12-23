@@ -67,6 +67,12 @@ Revision log
   - **Confirmed:** the Generate location plan button stays on the CFS Tally – Import → Tally – Cargo page (the import side), since the tally clerk is dealing with imported containers. Office staff enter through CFS - Cargo Tracking and mainly search export bookings. Neither changes existing functionality (§2).
 - v14 (2026-12-22, user feedback on forklift corrections; to be built in Sprint 15):
   - **Update cargo location.** When the forklift driver drops cargo at a different location than what was assigned, the tally clerk needs to correct the record. The entry point is the same: CFS Tally – Import → container → cargo item → Generate location plan. But if the container's lots are already placed, the view is different: the map highlights where each lot currently is (its assigned slot), and the lot card shows the current location. The clerk selects a lot and taps **Update Location** to enter free-pick mode: all slots become tappable with no rules colouring (no green/white/black, no recommendations). The clerk taps the slot where the cargo actually ended up, confirms, and the record is updated. No rules engine — the cargo is already physically there (§2, §3).
+- v15 (2026-12-23, tally clerk view refinements; to be built in Sprint 16):
+  - **Phone map: stacked maps replace tabs.** The two half-maps (West and East) scroll vertically instead of switching with tabs. Fewer taps for the clerk (§3).
+  - **Search hidden from place-cargo view.** The "Find booking or job no." input appears only in browse mode (Location Map). The clerk placing cargo from a specific container does not need it (§3).
+  - **Booking numbers replace export job ID.** Lot cards, strip bar, hint text and the slot sheet show booking number(s) + destination + CBM instead of "Job# ECS…". The export job drives the allocation logic but the clerk does not need to see it; they enter through cFMS for a specific booking (§2, §3).
+  - **Multi-slot placement.** When a lot's cargo does not fit in one slot, the clerk places it across multiple slots one at a time. Each confirmation records the CBM for that slot; a progress indicator shows placed vs remaining CBM; the rules engine re-runs for the remaining amount. "Splitting one lot across two slots" moves from out-of-scope to in-scope (§2, §3, §6).
+  - **Map hides non-cargo areas in place-cargo view.** Dock, staging, office, HRS and kiosk are hidden; only warehouse cargo areas (CB, 2TR, ODD, LC, LL) are shown. Building outline, central wall, column grid and compass stay. Browse/Location Map mode keeps everything (§3).
 
 1. Purpose
 
@@ -84,10 +90,12 @@ The flow the demo walks through:
 
 1. CFS Import Tally (mock of the cFMS screen). The clerk picks the container being unstuffed (in the prototype, from the containers in the dummy data). The screen lists every cargo item unstuffed from it, as cFMS does: B/L, POD, quantity, weight and M3, FDEST, consignee, and the tally status and cargo type.
 2. Tally – Cargo (mock of the per-item cFMS screen, a pop-up over the tally list). The clerk opens one cargo item. In the bottom button row, next to Save, is the new "Generate location plan" button, added by this project.
-3. Place cargo. Generate location plan opens the floor map for all the cargo unstuffed from that container, not only the one item. The system groups the container's cargo into lots (cargo with the same POD and export job goes together) and recommends one slot per lot, worked out by the real rules engine (§5) against the latest slot state. The lot containing the item the clerk came from is selected first.
+3. Place cargo. Generate location plan opens the floor map for all the cargo unstuffed from that container, not only the one item. The system groups the container's cargo into lots (cargo with the same POD and export job goes together) and recommends one slot per lot, worked out by the real rules engine (§5) against the latest slot state. The lot containing the item the clerk came from is selected first. The map hides non-cargo areas (dock, staging, office, HRS, kiosk) so the clerk sees only warehouse cargo areas (v15).
    - One lot is selected at a time. Tapping another lot card switches to it, and after a placement the next unplaced lot is selected.
+   - Each lot card shows its booking number(s), destination and CBM (v15). The export job ID is not shown to the clerk.
    - On the map, the selected lot's recommended slot is green, and the other slots it can go into are white. While the lot's POD areas still have a slot that fits, only slots in those areas are offered; areas no POD holds are offered only when they are full, and another POD's area only as a last resort.
    - Placing: the clerk taps the slot on the map where the cargo goes (normally the recommended one) and taps "Confirm" in the slot sheet. There is no separate Placed button.
+   - Multi-slot placement (v15): when a lot's CBM exceeds any single slot's available CBM, the clerk places it across multiple slots one at a time. Each confirmation records the CBM for that slot; a progress indicator shows how much is placed vs remaining; the rules engine re-runs for the remaining CBM to recommend the next slot. The lot is done when all CBM is placed.
    - Why this slot: when the clerk taps a slot, the slot sheet shows a short note (AI-generated in production, labelled just "Note") explaining the choice (for example why it's recommended, or why another slot is a better fit). It's not on the lot card.
 4. When every lot of the container is placed, the clerk goes back to the tally screen. The placements are recorded in cFMS straight away and become part of the live slot state, so the next container's recommendations take them into account (for example, the next lot of the same export job is recommended next to the first).
 
@@ -113,7 +121,7 @@ Superseded flows. Sprints 1–6 built a batch, next-day flow; Sprints 7–9 buil
 
 3. Screens to build
 
-Landscape tablet layout (≥ 769 px). Big tap targets, minimal text, no dense tables on our own screens. Phone layout (≤ 768 px, v13): stacked, with the map split into two tabs (West / East).
+Landscape tablet layout (≥ 769 px). Big tap targets, minimal text, no dense tables on our own screens. Phone layout (≤ 768 px, v13): stacked, with the map split into two vertically scrolling halves, West on top and East below (v15, replaces tabs).
 
 CFS Operations menu (v13, the new landing page). A mock of the cFMS Operations menu: a 4-column grid of tiles, each with a coloured gear icon and a label, matching the real cFMS styling. Two tiles respond: **CFS Tally - Import** (opens the existing CFS Import Tally mock) and **CFS - Cargo Tracking** (opens the Location Map browse mode). The rest are drawn but inert.
 
@@ -137,24 +145,21 @@ What responds:
 - Save shows "Saved (mock)".
 - Generate location plan opens the map.
 
-Everything else looks real but doesn't respond. Each item gets believable dummy values for these fields. The BKG line is shown here because this copies a cFMS screen; booking numbers never appear on the map screens.
+Everything else looks real but doesn't respond. Each item gets believable dummy values for these fields. The BKG line is shown here because this copies a cFMS screen; from v15, booking numbers appear on the lot cards and slot sheet (replacing the export job ID), and in search results and slot contents (v11).
 
 Place cargo. Opened from Generate location plan.
 - Tablet (≥ 769 px): left: the floor-plan map, whole floor. Right: one card per cargo lot.
-- Phone (≤ 768 px, v13): top: a compact lot strip (the selected lot's card; tap to expand all cards). Below: the map, split into two tabs (West / East), each showing half the warehouse, full-width, pinch-to-zoom. The slot sheet slides up as a bottom sheet over the map.
-- Right (tablet) / lot strip (phone): one card per cargo lot. Each card shows the export job as "Job# ECS010261200007" (or "Export job not opened" / "Local cargo"), the POD, the CBM, the cargo type where it matters, and "Recommended: CB2-02" as plain text. A placed lot shows "✓ In CB2-02". A "POD not set" tag where it applies. No "Why this slot" link: the explanation is in the slot sheet. The selected card is highlighted; tapping a card selects it, including a placed one (to move it). No Placed button.
+- Phone (≤ 768 px, v13/v15): top: a compact lot strip (the selected lot's card; tap to expand all cards). Below: the map, split into two vertically scrolling halves (West on top, East below — v15, replaces tabs), each showing half the warehouse, full-width. The slot sheet slides up as a bottom sheet over the map.
+- Right (tablet) / lot strip (phone): one card per cargo lot. Each card shows the booking number(s) (e.g. GSINJKT261200101; all bookings listed if more than one), the POD destination chip, the CBM, the cargo type where it matters, and "Recommended: CB2-02" as plain text (v15, replaces export job ID). Local cargo shows "Local cargo"; lots with no POD show "POD not set". A placed lot shows "✓ In CB2-02". On phone, the strip bar shows the first booking number + "+N" if more than one, for compactness. No "Why this slot" link: the explanation is in the slot sheet. The selected card is highlighted; tapping a card selects it, including a placed one (to move it). No Placed button.
+- **Multi-slot placement (v15).** When a lot's CBM exceeds the available CBM of any single slot, the clerk places it across multiple slots. After each confirmation, the lot card shows a progress indicator ("8 of 20 CBM placed") and lists the slots used so far. The rules engine re-runs for the remaining CBM. Slots already holding part of this lot are highlighted on the map. The lot is done when all CBM is placed.
 - A back control returns to the tally screen. When all lots are placed the screen says so.
 - **Update location mode (v14).** When all lots are already placed on entry (the container was processed earlier), each lot card shows its current slot and an "Update Location" action. Tapping it enters free-pick mode: the map drops all rules colouring (no green/white/black) and all slots become tappable. The lot's current slot is highlighted. The clerk taps the slot where the cargo actually is and confirms. No rules engine — the clerk is correcting the record to match where the forklift actually put the cargo.
-- A **search box** in the map header (next to the back control): "Find booking or job no.". It matches any part of an export booking or export job number, from 4 characters, and lists the matches (booking or job, with the slot count) to tap. Choosing one puts the map in **find mode**:
-  - the lot selection is cleared (tapping a lot card leaves find mode);
-  - the matching slots are **amber**, with their id; every other slot is shown as in the overview mode (white if it has cargo, green if completely empty);
-  - a results line under the search box, e.g. "ECS010260800046 · 5 bookings in 3 slots: CB2-01, CB2-04, 2TR2-01";
-  - an × clears the search and returns to placing.
+- **No search box in place-cargo view (v15).** The search is only in the Location Map (browse mode).
 
 Location map (v11). The same map screen opened from the "Location map" button on the cFMS tally screen, with no container: no lot cards and nothing to place. The right panel says "Find cargo" with the search box results; the map shows the overview-mode colours (white = has cargo, green = completely empty); tapping a slot shows its contents (job numbers and booking numbers) and the correction link.
 
 Slot sheet. Opened by tapping any slot on the place-cargo map. Nothing is placed until the clerk taps the button in it, so a mis-tap on the map is harmless. What it shows depends on the slot:
-- At the top of the sheet, under the slot id: the lot it is for, as "Job#: ECS010261200007" with the POD chip. A lot with no job shows "Job#: not opened yet"; local cargo shows "Local cargo"; a lot with no POD shows "POD not set".
+- At the top of the sheet, under the slot id: the lot it is for, showing the booking number(s) with the POD chip (v15, replaces "Job#: ECS…"). Local cargo shows "Local cargo"; a lot with no POD shows "POD not set".
 - A slot the selected lot can go into: a short **note** (one or two lines, labelled just "Note": the clerk doesn't need to know it is AI-generated) explaining the choice, then a big "Confirm" button ("Confirm move" if the lot is already placed), and below it a small "Something wrong with this slot?" link. Examples:
   - Recommended slot: "Best fit. CB2 is held by IDJKT, and this slot sits next to the rest of EJ-2412-007."
   - Another green slot: "Fine for IDJKT cargo, in IDJKT's own area. CB2-02 is a closer fit."
@@ -166,8 +171,9 @@ Slot sheet. Opened by tapping any slot on the place-cargo map. Nothing is placed
 
 Floor-plan map, one component:
 - Drawn from the users' layout plan ("CFS Layout plan (002).docx"): the building outline on its 12 m column grid, the dock along the north wall (truck bays), and each zone drawn in its real position.
-- On phone (v13): the map is split at the central dividing wall into **West** (OFFICE, STAGE west, ODD-W, CB1, LC1, LC2, KIOSK west) and **East** (HRS, STAGE east, CB2, CB3, 2TR1–3, LC3, LC4, ODD-E, LL areas, KIOSK east/centre), shown as two tabs. Each half is pinch-to-zoom. On tablet the full map is shown as one piece, as before.
+- On phone (v13/v15): the map is split at the central dividing wall into **West** and **East**, shown as two vertically scrolling halves (West on top, East below — v15, replaces tabs). On tablet the full map is shown as one piece, as before.
 - Allocatable zones are divided into slots. Non-storage areas are drawn for orientation but are never allocation targets: STAGE, KIOSK, the office, and HRS.
+- **Tally clerk view (v15):** in place-cargo mode, the map hides non-cargo areas (dock/truck bays, staging, office, HRS, kiosk) and crops the viewBox tighter. Only warehouse cargo areas are shown (CB, 2TR, ODD, LC, LL). The building outline, central wall, column grid and compass stay. In browse/Location Map mode (office staff), everything remains visible.
 - Colours, kept deliberately simple:
   - With a lot selected, only three colours:
     - Green: the recommended slot, with its id and free CBM. It pulses, and its area has a green dashed outline.
@@ -179,18 +185,18 @@ Floor-plan map, one component:
     - White: a slot that has cargo in it (occupied or partly available), with its id. Tapping it opens the slot sheet showing the job numbers and booking numbers inside.
     - Partly available slots are white (they have cargo), not green; the free CBM is shown in the slot sheet.
     - Slots holding this container's lots show the lot label.
-- POD bands and area outlines appear only under areas that contain an offered (green or white) slot. Other areas get neither. The export-job outline shows for the selected lot's job. Landmarks (DOCK, STAGE, OFFICE, KIOSK, HRS) stay hatched and labelled for orientation.
+- POD bands and area outlines appear only under areas that contain an offered (green or white) slot. Other areas get neither. The export-job outline shows for the selected lot's job. In browse/Location Map mode, landmarks (DOCK, STAGE, OFFICE, KIOSK, HRS) stay hatched and labelled for orientation; in place-cargo mode they are hidden (v15).
 - Tapping a black slot still opens the slot sheet: the reason it's not available, plus the correction link.
 - The legend changes by mode: with a lot selected, Recommended / Can go here / Not available; in overview mode, Has cargo / Empty; in find mode, Found / Has cargo / Empty. There are no POD chips.
 - Built as plain SVG driven by a coordinates table (see §10).
 
 Rules view. A static read-only list:
 1. Zone eligibility — long-length cargo → Long Length Storage (LL); over-height / odd-size cargo → Odd Size (ODD); local cargo (POD Singapore) → Local Cargo (LC); all other cargo → Cargo Bay (CB) or 2 Tier Rack (2TR).
-2. Lot fits slot — each lot takes one slot that can hold its cargo (by CBM); cargo for different PODs never shares a slot.
+2. Lot fits slot — each lot takes one or more slots that can hold its cargo (by CBM; v15 allows multi-slot placement when no single slot has enough room); cargo for different PODs never shares a slot.
 3. POD & job grouping — each area is held by one POD. A lot goes to an area already held by its POD; otherwise to an area no POD holds; it shares another POD's area only when nothing else fits, and the screen says so. Within the area, lots of the same export job go in adjacent slots. Lots with no export job yet go to their POD's area without a job group. Lots with no POD are placed by cargo type only, never claim an area, and never go into a partly filled slot.
 4. Tie-breaker between suitable slots — placeholder, "to be defined with users".
 
-Not shown: booking numbers on the lot cards or map labels (they appear only in search results and slot contents, v11), booking counts, the assignment table, the rule trace, the Reviewer panel, the Ask AI panel, the live queue and the "Next event" clock.
+Not shown: the export job ID on the lot cards or in the clerk-facing UI (v15, replaced by booking numbers); booking counts; the assignment table; the rule trace; the Reviewer panel; the Ask AI panel; the live queue and the "Next event" clock.
 
 4. Dummy data (illustrative, not real)
 
@@ -232,7 +238,7 @@ Parked in v6: "AI suggests reallocation". The simulated Ask AI flow built in Spr
 - No planner, reviewer, office or sorting-clerk role. Tally-clerk-only.
 - No next-day or whole-day plan, and no multi-day or vessel-level transshipment planning.
 - No outgoing container numbers. They are assigned on the day of packing.
-- Parked for the happy-flow version: Ask AI, Hold: no space, splitting one lot across two slots, and warnings when an export job is linked to an already-placed lot. (Moving a placed lot is in scope from v9.)
+- Parked for the happy-flow version: Ask AI, Hold: no space, and warnings when an export job is linked to an already-placed lot. (Moving a placed lot is in scope from v9; splitting a lot across multiple slots is in scope from v15.)
 - No full copy of the cFMS tally screens: the mocks reproduce only what the demo needs.
 - No scan-based confirmation, live space alerts, or self-service rule configuration.
 - No dangerous-goods / high-risk allocation rule. HRS is drawn but not allocated.
@@ -273,7 +279,7 @@ Hierarchy rules:
 
 9. Status
 
-Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is built as Sprint 12 (Sprints/12-find-cargo.md) and is awaiting review; the decisions made while building it are listed there. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. v12 (overview-mode map colours: white = has cargo, green = empty; replaces black = full, white = has room) is built as Sprint 13 (Sprints/13-overview-map.md) and is awaiting review. v13 (phone layout with West/East map split, CFS menu mock with CFS - Cargo Tracking for office staff) is built as Sprint 14 (Sprints/14-phone-and-menu.md) and is awaiting review. v14 (update cargo location: when all lots are already placed, free-pick mode with no rules to correct the record after the forklift drops cargo at a different location) is planned as Sprint 15 (Sprints/15-update-cargo-location.md). README.md is the handoff: how to run it and the demo script.
+Sprints 1–6 built and committed the batch, next-day flow (see the Sprints/ folder). v6 (live, clerk-only, simplified screens) is built as Sprint 7 (Sprints/07-live-clerk-flow.md); the decisions made while building it are listed there. v7 (one tap flow on the map, no "Other" mode) is built as Sprint 8 (Sprints/08-map-tap-flow.md). v8 (no placed-today list on the queue, no card accent, a fixed type scale) is built as Sprint 9 (Sprints/09-queue-cleanup.md). v9 (start from the cFMS tally screens, POD naming, black/green/blue map, no Placed button, moving placed lots) is built as Sprint 10 (Sprints/10-tally-entry-and-map.md) and is awaiting review; the decisions made while building it are listed there. This includes review change 10b, a closer copy of the Tally – Cargo screen. Review change 10c (black-only map, AI remark in the slot sheet) is built too. Sprint 10 is committed. v10 (Joseph's review: green recommended / white options, Confirm button, cFMS job numbers) is built as Sprint 11 (Sprints/11-josephs-review.md); the decisions made while building it are listed there (committed). v11 (find cargo by booking or job number, slot contents, a Location map entry, ECS job and GSIN booking formats, seeded existing cargo) is built as Sprint 12 (Sprints/12-find-cargo.md) and is awaiting review; the decisions made while building it are listed there. The earlier open point about demarcating bookings on the map is closed: booking numbers are not shown. v12 (overview-mode map colours: white = has cargo, green = empty; replaces black = full, white = has room) is built as Sprint 13 (Sprints/13-overview-map.md) and is awaiting review. v13 (phone layout with West/East map split, CFS menu mock with CFS - Cargo Tracking for office staff) is built as Sprint 14 (Sprints/14-phone-and-menu.md) and is awaiting review. v14 (update cargo location: when all lots are already placed, free-pick mode with no rules to correct the record after the forklift drops cargo at a different location) is built as Sprint 15 (Sprints/15-update-cargo-location.md) and is awaiting review. v15 (tally clerk view refinements: booking numbers replace export job ID, multi-slot placement, map hides non-cargo areas, phone stacked maps replace tabs, search hidden from place-cargo) is planned as Sprint 16 (Sprints/16-tally-clerk-refinements.md). README.md is the handoff: how to run it and the demo script.
 
 10. Production context — Oracle APEX
 

@@ -148,6 +148,16 @@ export const CONTAINERS = [
       b('BKG-24153', 'CFSBL2412153', 'VANTAGE AUTO PARTS SDN. BHD.', 'Filters in cartons', 40, 'CARTONS', 310.0, 2.0, { ...PKG }),
     ],
   },
+  {
+    id: 'DEMU1000091',
+    size: '40HC',
+    direction: 'export',
+    isLCL: false,
+    bookings: [
+      b('BKG-24171', 'CFSBL2412171', 'SUMMIT BUILDING MATERIALS PT', 'Cement bags, palletised', 16, 'PALLETS', 8400.0, 22.0, { ...JKT, exportJob: 'ECS010261200019' }),
+      b('BKG-24172', 'CFSBL2412172', 'SUMMIT BUILDING MATERIALS PT', 'Rebar bundles', 24, 'BUNDLES', 11200.0, 18.5, { ...JKT, exportJob: 'ECS010261200019' }),
+    ],
+  },
 ];
 
 // Cargo type as recorded at tally (cFMS labels).

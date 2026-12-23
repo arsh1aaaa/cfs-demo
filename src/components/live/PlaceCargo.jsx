@@ -34,17 +34,23 @@ function usePhone() {
   return phone;
 }
 
-// The sheet's top line for the selected lot.
-function jobLine(lot) {
-  if (!lot.destination) return 'POD not set';
-  if (isLocal(lot.destination)) return 'Local cargo';
-  return `Job#: ${lot.exportJob ?? 'not opened yet'}`;
+function lotBookings(lot) {
+  return lot.bookings.filter(b => b.exportBooking).map(b => b.exportBooking);
 }
 
 function lotTitle(lot) {
   if (!lot.destination) return 'POD not set';
   if (isLocal(lot.destination)) return 'Local cargo';
-  return lot.exportJob ? `Job# ${lot.exportJob}` : 'Export job not opened';
+  const bkgs = lotBookings(lot);
+  if (!bkgs.length) return 'No booking';
+  return bkgs.length > 1 ? `${bkgs[0]} +${bkgs.length - 1}` : bkgs[0];
+}
+
+function lotBookingLine(lot) {
+  if (!lot.destination) return 'POD not set';
+  if (isLocal(lot.destination)) return 'Local cargo';
+  const bkgs = lotBookings(lot);
+  return bkgs.join(', ') || 'No booking';
 }
 
 function kindLabel(t) {
@@ -54,15 +60,32 @@ function kindLabel(t) {
 export default function PlaceCargo({ browse = false }) {
   const { state, dispatch } = useAppState();
   const lots = browse ? [] : state.data.lots.filter((l) => l.containerId === state.containerId);
+  const placementsOf = useMemo(() => {
+    const m = {};
+    for (const p of state.placements) (m[p.lotId] ??= []).push(p);
+    return m;
+  }, [state.placements]);
+  const isFullyPlaced = (l) => {
+    const ps = placementsOf[l.id];
+    if (!ps?.length) return false;
+    if (ps[0].cbm == null) return true;
+    return ps.reduce((s, p) => s + p.cbm, 0) >= containerTotals(l).cbm - 0.05;
+  };
+  const getRemainingCbm = (l) => {
+    const ps = placementsOf[l.id];
+    if (!ps?.length) return containerTotals(l).cbm;
+    if (ps[0].cbm == null) return 0;
+    return Math.round((containerTotals(l).cbm - ps.reduce((s, p) => s + p.cbm, 0)) * 10) / 10;
+  };
   const placementOf = Object.fromEntries(state.placements.map((p) => [p.lotId, p]));
-  const unplaced = lots.filter((l) => !placementOf[l.id]);
-  const firstLot = lots.find((l) => l.bookings.some((b) => b.id === state.itemId)); // the item the clerk came from
-  const [selectedId, setSelectedId] = useState(firstLot && !placementOf[firstLot.id] ? firstLot.id : null);
+  const unplaced = lots.filter((l) => !isFullyPlaced(l));
+  const firstLot = lots.find((l) => l.bookings.some((b) => b.id === state.itemId));
+  const [selectedId, setSelectedId] = useState(firstLot && !isFullyPlaced(firstLot) ? firstLot.id : null);
   const [sheetSlotId, setSheetSlotId] = useState(null);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState(null); // the chosen search match: find mode
 
-  const allPlacedOnEntry = !browse && lots.length > 0 && lots.every((l) => placementOf[l.id]);
+  const allPlacedOnEntry = !browse && lots.length > 0 && lots.every((l) => isFullyPlaced(l));
   const [updateMode, setUpdateMode] = useState(false);
 
   const phone = usePhone();
@@ -83,10 +106,20 @@ export default function PlaceCargo({ browse = false }) {
   // Selection: the chosen lot (placed or not), else the first unplaced lot, else none.
   // In find mode no lot is selected.
   const selected = found ? null : lots.find((l) => l.id === selectedId) ?? unplaced[0] ?? null;
-  const selPlacement = selected ? placementOf[selected.id] : null;
-  const recommendedId = selected && !selPlacement ? sugg.byLot[selected.id]?.slotId ?? null : null;
+  const selFullyPlaced = selected && isFullyPlaced(selected);
+  const selPlacement = selFullyPlaced && placementsOf[selected.id]?.length === 1 ? placementsOf[selected.id][0] : null;
+  const selPartialPlacements = selected && !selFullyPlaced ? (placementsOf[selected.id] ?? []) : [];
+  const recommendedId = selected && !selFullyPlaced ? sugg.byLot[selected.id]?.slotId ?? null : null;
   const offer = useMemo(
-    () => (selected ? offerFor(selected, state.data, state.corrections, state.placements) : null),
+    () => {
+      if (!selected) return null;
+      const ps = placementsOf[selected.id];
+      if (ps?.length && ps[0].cbm != null && !isFullyPlaced(selected)) {
+        return offerFor(selected, state.data, state.corrections, state.placements, { remainingCbm: getRemainingCbm(selected) });
+      }
+      return offerFor(selected, state.data, state.corrections, state.placements);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [selected, state.data, state.corrections, state.placements]
   );
 
@@ -99,6 +132,7 @@ export default function PlaceCargo({ browse = false }) {
   } else {
     if (offer) for (const id of offer.offered) highlight[id] = 'allowed';
     if (selPlacement) highlight[selPlacement.slotId] = 'current';
+    for (const p of selPartialPlacements) highlight[p.slotId] = 'current';
     if (recommendedId) highlight[recommendedId] = 'focus';
   }
   if (found) for (const id of found.slots) highlight[id] = 'found';
@@ -108,11 +142,28 @@ export default function PlaceCargo({ browse = false }) {
     if (updateMode) {
       dispatch({ type: 'UPDATE_LOCATION', lotId, slotId });
       setUpdateMode(false);
+      setSelectedId(null);
+      setSheetSlotId(null);
+      return;
+    }
+    const lot = lots.find(l => l.id === lotId);
+    const needsMulti = offer?.multiSlot || (selPartialPlacements.length > 0);
+    if (needsMulti && lot) {
+      const slot = offer.slots.find(s => s.id === slotId);
+      const rem = getRemainingCbm(lot);
+      const cbmHere = Math.round(Math.min(slot.availableCbm, rem) * 10) / 10;
+      dispatch({ type: 'PLACE', lotId, slotId, by: 'other', cbm: cbmHere });
+      if (Math.round((rem - cbmHere) * 10) / 10 > 0.05) {
+        setSheetSlotId(null);
+      } else {
+        setSelectedId(null);
+        setSheetSlotId(null);
+      }
     } else {
       dispatch({ type: 'PLACE', lotId, slotId, by: sugg.byLot[lotId]?.slotId === slotId ? 'recommended' : 'other' });
+      setSelectedId(null);
+      setSheetSlotId(null);
     }
-    setSelectedId(null);
-    setSheetSlotId(null);
   };
   const choose = (m) => { setFound(m); setQuery(m.id); setSheetSlotId(null); };
   const clearFind = () => { setFound(null); setQuery(''); };
@@ -148,6 +199,7 @@ export default function PlaceCargo({ browse = false }) {
     ownLotIds: new Set(lots.map((l) => l.id)),
     focusJob: selected?.exportJob ?? null,
     onSlotClick: setSheetSlotId,
+    tallyView: !browse,
   };
 
   const searchBox = browse ? (
@@ -199,19 +251,22 @@ export default function PlaceCargo({ browse = false }) {
   );
 
   const renderLotCard = (l) => {
-    const p = placementOf[l.id];
+    const ps = placementsOf[l.id] ?? [];
+    const fullyPlaced = isFullyPlaced(l);
     const a = sugg.byLot[l.id];
     const isSelected = selected?.id === l.id;
     const t = containerTotals(l);
     const kind = kindLabel(t);
+    const rem = getRemainingCbm(l);
+    const isPartial = ps.length > 0 && !fullyPlaced;
     return (
       <div
         key={l.id}
-        className={`lot-card ${p ? 'done' : ''} ${isSelected ? 'focus' : ''}`}
+        className={`lot-card ${fullyPlaced ? 'done' : ''} ${isSelected ? 'focus' : ''}`}
         onClick={() => selectLot(l.id)}
       >
         <div className="lot-top">
-          <span className="lot-title">{lotTitle(l)}</span>
+          <span className="lot-title">{lotBookingLine(l)}</span>
           {l.destination && (
             <span className="dest-chip" style={{ background: destColor(l.destination) }}>{l.destination}</span>
           )}
@@ -221,20 +276,34 @@ export default function PlaceCargo({ browse = false }) {
           {kind && <span className="flag flag-over">{kind}</span>}
           {!l.destination && <span className="flag flag-warn">POD not set</span>}
         </div>
-        {p ? (
+        {isPartial && (
+          <>
+            <div className="lot-progress">
+              <div className="lot-progress-fill" style={{ width: `${Math.round(((t.cbm - rem) / t.cbm) * 100)}%` }} />
+            </div>
+            <div className="lot-placed">
+              {ps.map(p => <div key={p.slotId}>{'✓'} {p.cbm} CBM in <strong>{p.slotId}</strong></div>)}
+              <div className="lot-remaining">{rem} CBM remaining</div>
+            </div>
+          </>
+        )}
+        {fullyPlaced ? (
           <div className="lot-placed">
-            {'✓'} In <strong>{p.slotId}</strong> · {fmtTime(p.at)}
-            {p.movedFrom && <span className="lot-tap"> · moved from {p.movedFrom}</span>}
+            {ps.length > 1
+              ? ps.map(p => <div key={p.slotId}>{'✓'} {p.cbm} CBM in <strong>{p.slotId}</strong> · {fmtTime(p.at)}</div>)
+              : <>{'✓'} In <strong>{ps[0].slotId}</strong> · {fmtTime(ps[0].at)}
+                {ps[0].movedFrom && <span className="lot-tap"> · moved from {ps[0].movedFrom}</span>}</>
+            }
             {allPlacedOnEntry && isSelected && updateMode && <div className="lot-tap">Tap the slot where this cargo actually is</div>}
-            {allPlacedOnEntry && isSelected && !updateMode && (
+            {allPlacedOnEntry && isSelected && !updateMode && ps.length === 1 && (
               <button className="t-btn t-btn-ghost t-btn-sm lot-update-btn" onClick={(e) => { e.stopPropagation(); enterUpdate(l.id); }}>Update Location</button>
             )}
-            {!allPlacedOnEntry && isSelected && <div className="lot-tap">Tap a white slot to move it</div>}
+            {!allPlacedOnEntry && isSelected && ps.length === 1 && <div className="lot-tap">Tap a white slot to move it</div>}
           </div>
-        ) : (
+        ) : !isPartial && (
           <>
             <div className="lot-rec">
-              Recommended: <strong>{a ? a.slotId : 'no slot fits'}</strong>
+              {a ? <>Recommended: <strong>{a.slotId}</strong></> : <strong>Needs multiple slots</strong>}
             </div>
             {!isSelected && <div className="lot-tap">Tap to select</div>}
           </>
@@ -256,19 +325,30 @@ export default function PlaceCargo({ browse = false }) {
     </div>
   );
 
+  const multiSlotInfo = (() => {
+    if (!selected || !sheetSlot) return null;
+    const needsMulti = offer?.multiSlot || selPartialPlacements.length > 0;
+    if (!needsMulti) return null;
+    const rem = getRemainingCbm(selected);
+    const cbmHere = Math.round(Math.min(sheetSlot.availableCbm, rem) * 10) / 10;
+    const afterRem = Math.round((rem - cbmHere) * 10) / 10;
+    return { cbmHere, remaining: rem, afterRem, total: containerTotals(selected).cbm };
+  })();
+
   const slotSheet = sheetSlot && (
     <SlotSheet
       key={`${sheetSlot.id}-${selected?.id ?? 'none'}-${updateMode ? 'upd' : ''}`}
       slot={sheetSlot}
       lotName={selected ? lotTitle(selected) : null}
-      jobLine={selected ? jobLine(selected) : null}
+      jobLine={selected ? lotBookingLine(selected) : null}
       pod={selected?.destination ?? null}
       moving={!!selPlacement && !updateMode}
-      isCurrent={selPlacement?.slotId === sheetSlot.id}
+      isCurrent={selPlacement?.slotId === sheetSlot.id || selPartialPlacements.some(p => p.slotId === sheetSlot.id)}
       check={updateMode ? (selPlacement?.slotId === sheetSlot.id ? null : { ok: true }) : offer ? offer.checkOf(sheetSlot) : null}
       remark={updateMode ? null : offer && offer.offered.has(sheetSlot.id) ? offer.remarkOf(sheetSlot, recommendedId) : null}
       recommended={sheetSlot.id === recommendedId}
       updateMode={updateMode}
+      multiSlotInfo={multiSlotInfo}
       contents={contents[sheetSlot.id] ?? []}
       matchBookings={found ? found.bookings : null}
       hadCargo={['occupied', 'partial'].includes(baseSlot(sheetSlot.id)?.status)}

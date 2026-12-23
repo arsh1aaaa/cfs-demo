@@ -29,7 +29,7 @@ import { destColor } from '../map/FloorPlanMap.jsx';
 //   not allowed  → the rule's reason + the same link
 //   placed today → what's there (correcting placed cargo is parked)
 //   no lot left  → straight to the correction
-export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, updateMode = false, contents = [], matchBookings = null, hadCargo = false, onPlace, onApply, onUndo, onClose }) {
+export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, recommended, moving, isCurrent, updateMode = false, multiSlotInfo = null, contents = [], matchBookings = null, hadCargo = false, onPlace, onApply, onUndo, onClose }) {
   const placed = slot.placed ?? [];
   // With no lot selected, an empty slot opens straight on the correction; a slot holding cargo
   // first shows what's in it (Sprint 12).
@@ -119,8 +119,14 @@ export default function SlotSheet({ slot, lotName, jobLine, pod, check, remark, 
                       <p>{remark}</p>
                     </div>
                   )}
+                  {multiSlotInfo && (
+                    <div className="sheet-multi">
+                      Place <strong>{multiSlotInfo.cbmHere} CBM</strong> here
+                      {multiSlotInfo.afterRem > 0.05 && <> · {multiSlotInfo.afterRem} CBM to go</>}
+                    </div>
+                  )}
                   <button className="t-btn t-btn-primary t-btn-block t-btn-big" onClick={onPlace}>
-                    {moving ? 'Confirm move' : 'Confirm'}
+                    {moving ? 'Confirm move' : multiSlotInfo ? `Place ${multiSlotInfo.cbmHere} CBM here` : 'Confirm'}
                   </button>
                 </>
               )}

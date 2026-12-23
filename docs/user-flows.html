@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFS user flows</title>
+<meta name="claude:search" content="Simple step-by-step user flows for the CFS cargo location planning prototype: tally clerk (placing cargo, multi-slot placement, moving a placed lot, update location / forklift correction, flagging a wrong slot) and office staff (finding cargo, browsing the map). Also notes the forklift driver and sorting clerk roles that have no screens in the prototype.">
+<style>
+  :root {
+    --bg: #f6f6fa; --panel: #ffffff; --ink: #1d1e33; --dim: #5c5e78; --line: #cfd0de;
+    --accent: #2d2f83; --accent-soft: #eaebf8;
+    --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #13141f; --panel: #1b1c2b; --ink: #e8e9f4; --dim: #a5a7c0; --line: #393b52;
+      --accent: #9ea2f5; --accent-soft: #262949;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #13141f; --panel: #1b1c2b; --ink: #e8e9f4; --dim: #a5a7c0; --line: #393b52;
+    --accent: #9ea2f5; --accent-soft: #262949;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { font-size: 26px; margin: 0 0 8px; color: var(--accent); }
+  h2 { font-size: 19px; margin: 36px 0 4px; }
+  h2 .entry { display: block; font-size: 13px; font-weight: 400; color: var(--dim); margin-top: 2px; }
+  h3 { font-size: 14.5px; margin: 20px 0 8px; color: var(--dim); font-weight: 600; }
+  p, li { max-width: 72ch; }
+  p { margin: 0 0 10px; }
+  .intro { color: var(--dim); }
+  .flow {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; margin: 0 0 10px;
+  }
+  .step {
+    background: var(--accent-soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 10px; font-size: 13.5px; line-height: 1.35;
+  }
+  .step b { font-weight: 600; }
+  .arrow { color: var(--dim); font-size: 14px; flex: 0 0 auto; }
+  .outcome {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+    font-weight: 600;
+  }
+  .note { list-style: none; margin: 10px 0 0; padding: 0; }
+  .note li {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px; font-size: 14px;
+  }
+  .note b { color: var(--accent); }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap">
+</head>
+<body>
+<main>
+  <h1>CFS user flows</h1>
+  <p class="intro">Simple step-by-step flows for each user in the prototype. Two users have screens: the <b>tally clerk</b> (floor, phone/tablet) and <b>office staff</b> (desk, browsing). Two production-only roles are referenced but have no screens of their own &mdash; the forklift driver and the sorting clerk &mdash; see the bottom of the page.</p>
+
+  <h2>1. Tally clerk<span class="entry">Entry: CFS Operations menu &rsaquo; CFS Tally &ndash; Import</span></h2>
+
+  <h3>1.1 Placing cargo (normal path)</h3>
+  <div class="flow">
+    <span class="step">CFS Tally &ndash; Import<br><b>pick a container</b></span><span class="arrow">&rarr;</span>
+    <span class="step">Tally &ndash; Cargo<br><b>open one cargo item</b></span><span class="arrow">&rarr;</span>
+    <span class="step">tap <b>Generate location plan</b></span><span class="arrow">&rarr;</span>
+    <span class="step">location map opens<br>first lot auto-selected</span><span class="arrow">&rarr;</span>
+    <span class="step">tap the recommended (green)<br>or any allowed (white) slot</span><span class="arrow">&rarr;</span>
+    <span class="step">slot sheet: booking #s,<br>destination, Note</span><span class="arrow">&rarr;</span>
+    <span class="step">tap <b>Confirm</b></span><span class="arrow">&rarr;</span>
+    <span class="step">next lot auto-selects<br><em>(repeat)</em></span><span class="arrow">&rarr;</span>
+    <span class="step outcome">all lots placed</span>
+  </div>
+
+  <h3>1.2 Placing cargo that needs multiple slots</h3>
+  <div class="flow">
+    <span class="step">same entry as 1.1<br>lot card says "Needs multiple slots"</span><span class="arrow">&rarr;</span>
+    <span class="step">tap the recommended slot</span><span class="arrow">&rarr;</span>
+    <span class="step">slot sheet: "Place X CBM<br>here &middot; Y CBM to go"</span><span class="arrow">&rarr;</span>
+    <span class="step">tap <b>Confirm</b></span><span class="arrow">&rarr;</span>
+    <span class="step">lot card shows progress bar<br>+ CBM placed so far</span><span class="arrow">&rarr;</span>
+    <span class="step">rules engine recommends<br>next slot for the remainder</span><span class="arrow">&rarr;</span>
+    <span class="step">tap it &rsaquo; slot sheet &rsaquo; <b>Confirm</b><br><em>(repeat)</em></span><span class="arrow">&rarr;</span>
+    <span class="step outcome">lot's full CBM placed</span>
+  </div>
+
+  <h3>1.3 Moving a placed lot</h3>
+  <div class="flow">
+    <span class="step">CFS Tally &ndash; Import &rsaquo; Tally &ndash; Cargo &rsaquo;<br><b>Generate location plan</b> again</span><span class="arrow">&rarr;</span>
+    <span class="step">select a placed lot</span><span class="arrow">&rarr;</span>
+    <span class="step">map shows its current slot<br>outlined, with rules colouring</span><span class="arrow">&rarr;</span>
+    <span class="step">tap a new slot</span><span class="arrow">&rarr;</span>
+    <span class="step">slot sheet</span><span class="arrow">&rarr;</span>
+    <span class="step">tap <b>Confirm move</b></span><span class="arrow">&rarr;</span>
+    <span class="step outcome">card updates to the new slot</span>
+  </div>
+
+  <h3>1.4 Correcting a location (forklift put it somewhere else)</h3>
+  <div class="flow">
+    <span class="step">CFS Tally &ndash; Import &rsaquo; Tally &ndash; Cargo &rsaquo;<br><b>Generate location plan</b><br>(container is fully placed)</span><span class="arrow">&rarr;</span>
+    <span class="step">map shows every lot's current<br>slot, no recommendations</span><span class="arrow">&rarr;</span>
+    <span class="step">select a lot</span><span class="arrow">&rarr;</span>
+    <span class="step">tap <b>Update Location</b></span><span class="arrow">&rarr;</span>
+    <span class="step">free-pick mode: every slot<br>tappable, no rules colouring</span><span class="arrow">&rarr;</span>
+    <span class="step">tap the slot where<br>the cargo actually is</span><span class="arrow">&rarr;</span>
+    <span class="step">slot sheet &rsaquo; <b>Confirm</b></span><span class="arrow">&rarr;</span>
+    <span class="step outcome">record updated</span>
+  </div>
+
+  <h3>1.5 Flagging a wrong slot state</h3>
+  <div class="flow">
+    <span class="step">tap any slot<br>(while placing or browsing)</span><span class="arrow">&rarr;</span>
+    <span class="step">slot sheet &rsaquo;<br><b>Something wrong with this slot?</b></span><span class="arrow">&rarr;</span>
+    <span class="step">choose: occupied /<br>partly available / blocked / free</span><span class="arrow">&rarr;</span>
+    <span class="step">confirm</span><span class="arrow">&rarr;</span>
+    <span class="step outcome">slot state updates immediately</span>
+  </div>
+
+  <h2>2. Office staff<span class="entry">Entry: CFS Operations menu &rsaquo; CFS &ndash; Cargo Tracking</span></h2>
+
+  <h3>2.1 Finding cargo</h3>
+  <div class="flow">
+    <span class="step">CFS &ndash; Cargo Tracking</span><span class="arrow">&rarr;</span>
+    <span class="step">Location Map<br>(browse mode, every area visible)</span><span class="arrow">&rarr;</span>
+    <span class="step">type a booking or job number<br>(4+ characters)</span><span class="arrow">&rarr;</span>
+    <span class="step">pick a match from the list</span><span class="arrow">&rarr;</span>
+    <span class="step">matching slot(s)<br>highlight amber</span><span class="arrow">&rarr;</span>
+    <span class="step">tap a slot</span><span class="arrow">&rarr;</span>
+    <span class="step outcome">slot sheet lists the bookings inside it</span>
+  </div>
+
+  <h3>2.2 Browsing without searching</h3>
+  <div class="flow">
+    <span class="step">CFS &ndash; Cargo Tracking</span><span class="arrow">&rarr;</span>
+    <span class="step">Location Map</span><span class="arrow">&rarr;</span>
+    <span class="step">tap any slot<br>(white = has cargo, green = empty)</span><span class="arrow">&rarr;</span>
+    <span class="step outcome">slot sheet shows contents, or "empty"</span>
+  </div>
+
+  <h2>3. Roles with no screens in the prototype</h2>
+  <ul class="note">
+    <li><b>Forklift driver</b> &mdash; physically places cargo; a mismatch between where they put it and what was assigned is what triggers flow 1.4. Not simulated.</li>
+    <li><b>Sorting clerk</b> &mdash; in production, makes the slot-state corrections in flow 1.5. The prototype lets the tally clerk do this instead, for the demo.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -66,14 +66,16 @@ export function buildLots(containers) {
 export function lotLabel(lot) {
   if (!lot.destination) return 'POD not set';
   if (isLocal(lot.destination)) return `${lot.destination} · local cargo`;
-  return lot.exportJob ? `${lot.exportJob} · ${lot.destination}` : `${lot.destination} · export job not opened`;
+  const bkg = lot.bookings?.[0]?.exportBooking;
+  return bkg ? `${bkg} · ${lot.destination}` : `${lot.destination} · no booking`;
 }
 
-// Two short lines for a map slot.
+// Two short lines for a map slot. Sprint 16: booking number replaces export job.
 export function lotTags(lot) {
   if (!lot.destination) return ['POD', 'not set'];
   if (isLocal(lot.destination)) return [lot.destination, 'Local cargo'];
-  return lot.exportJob ? [lot.exportJob, lot.destination] : [lot.destination, 'Job not opened'];
+  const bkg = lot.bookings?.[0]?.exportBooking;
+  return bkg ? [bkg, lot.destination] : [lot.destination, 'No booking'];
 }
 
 // In sentences: the label, plus the incoming container so two lots with the same label
@@ -203,7 +205,7 @@ export function liveSlots(slots, corrections, placements, lotById) {
     let closed = false;
     for (const p of here) {
       const lot = lotById[p.lotId];
-      available = round1(available - containerTotals(lot).cbm);
+      available = round1(available - (p.cbm ?? containerTotals(lot).cbm));
       if (lot.destination) dest = lot.destination;
       else closed = true;
     }

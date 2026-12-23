@@ -11,7 +11,7 @@
 // In both modes each area carries a band in the colour of the final destination(s) holding it
 // (brief v5, rule 3). In plan mode an export job with several lots is outlined as a labelled group.
 import { ZONE_TYPES } from '../../data/layout.js';
-import { statusLabel, lotTags } from '../../data/derive.js';
+import { statusLabel } from '../../data/derive.js';
 import { areaHolders, adjacent } from '../../engine/rules.js';
 
 // One colour per POD (APEX: a lookup table). Kept clear of the slot status colours.
@@ -137,15 +137,16 @@ export default function FloorPlanMap({
   planBySlot, profileById = {}, renderSlotExtra, pick, aiOverlay,
   live = false, highlight = {}, focusArea = null, picking = false, fmt = String,
   lotSelected = false, ownLotIds = null, focusJob = null, findMode = false,
-  crop = null,
+  crop = null, tallyView = false,
 }) {
   const slotById = Object.fromEntries(slots.map((s) => [s.id, s]));
   const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
-  const fullVb = `${-PAD.left} ${-PAD.top} ${building.width + PAD.left + PAD.right} ${building.height + PAD.top + PAD.bottom}`;
+  const topY = tallyView ? building.dockWallY - 1 : -PAD.top;
+  const fullVb = `${-PAD.left} ${topY} ${building.width + PAD.left + PAD.right} ${building.height - topY + PAD.bottom}`;
   const vb = crop === 'west'
-    ? `${-PAD.left} ${-PAD.top} ${building.centralWallX + PAD.left + 1} ${building.height + PAD.top + PAD.bottom}`
+    ? `${-PAD.left} ${topY} ${building.centralWallX + PAD.left + 1} ${building.height - topY + PAD.bottom}`
     : crop === 'east'
-      ? `${building.centralWallX - 1} ${-PAD.top} ${building.width - building.centralWallX + PAD.right + 2} ${building.height + PAD.top + PAD.bottom}`
+      ? `${building.centralWallX - 1} ${topY} ${building.width - building.centralWallX + PAD.right + 2} ${building.height - topY + PAD.bottom}`
       : fullVb;
   const stallW = (dock.x2 - dock.x1) / dock.levellers;
   const areaById = Object.fromEntries(areas.map((a) => [a.id, a]));
@@ -182,12 +183,12 @@ export default function FloorPlanMap({
           </marker>
         </defs>
 
-        {/* Truck-bay apron (north strip) */}
-        <rect x={0} y={0} width={building.width} height={building.dockWallY} className="apron" />
-        {Array.from({ length: dock.levellers + 1 }, (_, i) => (
+        {/* Truck-bay apron (north strip) — hidden in tally view */}
+        {!tallyView && <rect x={0} y={0} width={building.width} height={building.dockWallY} className="apron" />}
+        {!tallyView && Array.from({ length: dock.levellers + 1 }, (_, i) => (
           <line key={`st${i}`} x1={dock.x1 + i * stallW} y1={0.6} x2={dock.x1 + i * stallW} y2={dock.y} className="stall-line" />
         ))}
-        {Array.from({ length: dock.levellers }, (_, i) => (
+        {!tallyView && Array.from({ length: dock.levellers }, (_, i) => (
           <rect key={`lv${i}`} x={dock.x1 + i * stallW + stallW * 0.2} y={dock.y - 1.5} width={stallW * 0.6} height={1.3} className="leveller" />
         ))}
 
@@ -204,15 +205,17 @@ export default function FloorPlanMap({
         <line x1={0} y1={building.dockWallY} x2={building.width} y2={building.dockWallY} className="wall" />
         <line x1={building.centralWallX} y1={building.dockWallY} x2={building.centralWallX} y2={building.height} className="wall" />
 
-        {/* Dock marker */}
-        <line x1={dock.x1} y1={dock.y} x2={dock.x2} y2={dock.y} className="dock-line" />
-        <g className="dock-label">
-          <rect x={38} y={4.2} width={23} height={3.6} rx={1.8} />
-          <text x={49.5} y={6.75} textAnchor="middle" fontSize={1.6} fontWeight="700">▼ DOCK · truck bays</text>
-        </g>
+        {/* Dock marker — hidden in tally view */}
+        {!tallyView && <line x1={dock.x1} y1={dock.y} x2={dock.x2} y2={dock.y} className="dock-line" />}
+        {!tallyView && (
+          <g className="dock-label">
+            <rect x={38} y={4.2} width={23} height={3.6} rx={1.8} />
+            <text x={49.5} y={6.75} textAnchor="middle" fontSize={1.6} fontWeight="700">▼ DOCK · truck bays</text>
+          </g>
+        )}
 
-        {/* Non-allocatable areas */}
-        {areas.filter((a) => !ZONE_TYPES[a.type].allocatable).map((a) => (
+        {/* Non-allocatable areas — hidden in tally view */}
+        {!tallyView && areas.filter((a) => !ZONE_TYPES[a.type].allocatable).map((a) => (
           <g key={a.id} className="area-fixed">
             <title>{`${ZONE_TYPES[a.type].label}${a.note ? ` (${a.note})` : ''}: not an allocation target`}</title>
             <rect x={a.x} y={a.y} width={a.w} height={a.h} fill="url(#hatch)" />
@@ -237,7 +240,7 @@ export default function FloorPlanMap({
           const pk = pick ? pick[s.id] : undefined; // reassign mode: { kind: 'ok' | 'no' | 'cur', why, conflict, target }
           const lastPlaced = live && s.placed?.length ? s.placed[s.placed.length - 1] : null;
           const prof = plan ? profileById[plan.lotId] : lastPlaced ? profileById[lastPlaced.lotId] : null;
-          const tags = prof ? lotTags(prof) : null;
+          const tags = prof?.tags ?? null;
           const hl = highlight[s.id]; // live: 'focus' | 'suggest' | 'allowed' | 'current' | 'eligible'
           // Live colours (Sprint 10c / 13). Lot selected: green = recommended, white = offered,
           // everything else black with no text. No lot selected (overview mode, Sprint 13): white =
