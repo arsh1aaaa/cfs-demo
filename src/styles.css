@@ -1009,7 +1009,9 @@ textarea.cf-input { min-height: 44px; line-height: 1.25; }
   border-bottom: 2px solid transparent;
 }
 .p-map-tab.on { background: #fff; color: var(--primary); border-bottom-color: var(--primary); }
-.p-phone .p-map { flex: 1; min-height: 0; padding: 4px; }
+.p-phone .p-map { flex: 1; min-height: 0; padding: 4px; overflow-y: auto; }
+.p-phone .p-map-scroll .floorplan { flex: none; margin-bottom: 8px; }
+.p-phone .p-map-scroll .floorplan-svg { height: auto; }
 .p-phone .p-map-head { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
 .p-phone .find { flex: 1 1 100%; order: 3; }
 .p-phone .p-map-hint { flex: 1 1 100%; order: 4; }

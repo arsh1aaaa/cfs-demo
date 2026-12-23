@@ -66,7 +66,6 @@ export default function PlaceCargo({ browse = false }) {
   const [updateMode, setUpdateMode] = useState(false);
 
   const phone = usePhone();
-  const [mapHalf, setMapHalf] = useState('west');
   const [stripOpen, setStripOpen] = useState(false);
 
   const live = useMemo(
@@ -132,16 +131,6 @@ export default function PlaceCargo({ browse = false }) {
     browse && browseBack !== 'tally' ? { type: 'NAVIGATE', view: 'menu' } : { type: 'BACK_TO_TALLY' }
   );
 
-  // Sprint 14: auto-switch map half to show the relevant slot on phone.
-  const centralX = state.data.building.centralWallX;
-  useEffect(() => {
-    if (!phone) return;
-    const slotId = found?.slots?.[0] || recommendedId || selPlacement?.slotId;
-    if (!slotId) return;
-    const s = live.slots.find((sl) => sl.id === slotId);
-    if (s) setMapHalf(s.x < centralX ? 'west' : 'east');
-  }, [phone, found?.slots?.[0], recommendedId, selPlacement?.slotId, centralX, live.slots]);
-
   // ---- Shared render helpers ----
 
   const mapProps = {
@@ -161,7 +150,7 @@ export default function PlaceCargo({ browse = false }) {
     onSlotClick: setSheetSlotId,
   };
 
-  const searchBox = (
+  const searchBox = browse ? (
     <div className="find">
       <input
         className="find-input"
@@ -191,7 +180,7 @@ export default function PlaceCargo({ browse = false }) {
         </div>
       )}
     </div>
-  );
+  ) : null;
 
   const hintText = (
     <span className="p-map-hint">
@@ -336,13 +325,9 @@ export default function PlaceCargo({ browse = false }) {
 
         {findSlots}
 
-        <div className="p-map-tabs">
-          <button className={`p-map-tab ${mapHalf === 'west' ? 'on' : ''}`} onClick={() => setMapHalf('west')}>West</button>
-          <button className={`p-map-tab ${mapHalf === 'east' ? 'on' : ''}`} onClick={() => setMapHalf('east')}>East</button>
-        </div>
-
-        <div className="p-map">
-          <FloorPlanMap {...mapProps} crop={mapHalf} />
+        <div className="p-map p-map-scroll">
+          <FloorPlanMap {...mapProps} crop="west" />
+          <FloorPlanMap {...mapProps} crop="east" />
         </div>
 
         {slotSheet}
